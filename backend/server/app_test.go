@@ -44,17 +44,27 @@ func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
 		t.Fatalf("expected 200 from /api/auth/config, got %d", rec.Code)
 	}
 
-	// 3. Products list (61 seeded products)
+	// 3. Products list (61 seeded products, images served from DB via /api/images/:id)
 	rec = doReq(t, h, http.MethodGet, "/api/products", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 from /api/products, got %d", rec.Code)
 	}
 	var prodResp struct {
-		Total int `json:"total"`
+		Total    int `json:"total"`
+		Products []struct {
+			ImageURL string `json:"image_url"`
+		} `json:"products"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &prodResp)
 	if prodResp.Total != 61 {
 		t.Fatalf("expected 61 seeded products, got %d", prodResp.Total)
+	}
+	if len(prodResp.Products) == 0 || prodResp.Products[0].ImageURL != "/api/images/1" {
+		t.Fatalf("expected product #1 image_url=/api/images/1, got %+v", prodResp.Products[0].ImageURL)
+	}
+	imgRec := doReq(t, h, http.MethodGet, "/api/images/1", "", nil)
+	if imgRec.Code != http.StatusOK || imgRec.Body.Len() == 0 {
+		t.Fatalf("expected 200 and non-empty image body from /api/images/1, got %d (%d bytes)", imgRec.Code, imgRec.Body.Len())
 	}
 
 	// 4. Super Admin login (lequachtien123@gmail.com)

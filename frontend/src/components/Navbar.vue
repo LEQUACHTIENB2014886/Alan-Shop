@@ -129,7 +129,14 @@ function handleLogout() {
               @click="userMenuOpen = !userMenuOpen"
               class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl border border-cream-300 dark:border-stone-700 hover:bg-cream-200 dark:hover:bg-stone-800 transition"
             >
-              <div class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center uppercase">
+              <img
+                v-if="auth.user?.avatar_url"
+                :src="auth.user.avatar_url"
+                :alt="auth.user.full_name"
+                referrerpolicy="no-referrer"
+                class="w-7 h-7 rounded-full object-cover"
+              />
+              <div v-else class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center uppercase">
                 {{ auth.user?.full_name?.slice(0, 1) || 'U' }}
               </div>
               <div class="text-left leading-tight max-w-[120px] truncate">

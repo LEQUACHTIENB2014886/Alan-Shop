@@ -15,10 +15,21 @@ type User struct {
 	FullName     string    `json:"full_name"`
 	Phone        string    `json:"phone"`
 	Address      string    `json:"address"`
+	AvatarURL    string    `json:"avatar_url"`
 	Role         string    `json:"role"`
 	IsActive     bool      `json:"is_active"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type Image struct {
+	ID         int       `json:"id"`
+	Filename   string    `json:"filename"`
+	MimeType   string    `json:"mime_type"`
+	Data       []byte    `json:"-"`
+	SizeBytes  int       `json:"size_bytes"`
+	UploadedBy *int      `json:"uploaded_by"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type Product struct {

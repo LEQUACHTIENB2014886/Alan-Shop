@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -11,26 +12,30 @@ import (
 )
 
 type MemoryStore struct {
-	mu           sync.RWMutex
-	users        []models.User
-	products     []models.Product
-	vouchers     []models.Voucher
-	orders       []models.Order
-	nextUserID   int
-	nextProdID   int
-	nextOrderID  int
-	nextItemID   int
-	nextVouchID  int
+	mu          sync.RWMutex
+	users       []models.User
+	products    []models.Product
+	vouchers    []models.Voucher
+	orders      []models.Order
+	images      map[int]models.Image
+	nextUserID  int
+	nextProdID  int
+	nextOrderID int
+	nextItemID  int
+	nextVouchID int
+	nextImageID int
 }
 
 func NewMemoryStore() *MemoryStore {
 	now := time.Now()
 	ms := &MemoryStore{
+		images:      map[int]models.Image{},
 		nextUserID:  1,
 		nextProdID:  1,
 		nextOrderID: 1,
 		nextItemID:  1,
 		nextVouchID: 1,
+		nextImageID: 1,
 	}
 
 	for _, u := range DefaultSeedUsers() {
@@ -42,6 +47,21 @@ func NewMemoryStore() *MemoryStore {
 	}
 
 	for _, p := range LoadSeedProducts() {
+		if fname, mime, raw, ok := ReadSeedImage(p.ImageURL); ok {
+			imgID := ms.nextImageID
+			ms.nextImageID++
+			ms.images[imgID] = models.Image{
+				ID:        imgID,
+				Filename:  fname,
+				MimeType:  mime,
+				Data:      raw,
+				SizeBytes: len(raw),
+				CreatedAt: now,
+			}
+			p.ImageURL = fmt.Sprintf("/api/images/%d", imgID)
+		} else {
+			p.ImageURL = ""
+		}
 		p.ID = ms.nextProdID
 		ms.nextProdID++
 		p.CreatedAt = now
@@ -56,44 +76,38 @@ func NewMemoryStore() *MemoryStore {
 		ms.vouchers = append(ms.vouchers, v)
 	}
 
-	// Seed 1 sample order so admin dashboard looks alive immediately
-	p1 := 1
-	p2 := 32
-	ms.orders = []models.Order{
-		{
-			ID:              ms.nextOrderID,
-			OrderCode:       "VN261210-1001",
-			UserID:          nil,
-			CustomerName:    "王小明",
-			CustomerPhone:   "0988-777-666",
-			CustomerContact: "LINE: ming_wang",
-			ShippingAddress: "台中市西屯區臺灣大道三段 99 號",
-			DeliveryMethod:  "home_delivery",
-			PaymentMethod:   "bank_transfer",
-			PaymentStatus:   "paid",
-			Status:          "completed",
-			Subtotal:        1450,
-			ShippingFee:     0,
-			Discount:        145,
-			Total:           1305,
-			VoucherCode:     "ALAN10",
-			Memo:            "請幫忙包裝完整，送禮用",
-			Items: []models.OrderItem{
-				{ID: 1, OrderID: 1, ProductID: &p1, ProductName: "腰果有殼", ProductImage: "/images/products/product-1.jpg", UnitPrice: 500, Quantity: 1, Subtotal: 500},
-				{ID: 2, OrderID: 1, ProductID: &p2, ProductName: "8號咖啡粉", ProductImage: "/images/products/product-32.jpg", UnitPrice: 950, Quantity: 1, Subtotal: 950},
-			},
-			CreatedAt: now.Add(-48 * time.Hour),
-			UpdatedAt: now.Add(-24 * time.Hour),
-		},
-	}
-	ms.nextOrderID++
-	ms.nextItemID = 3
-
 	return ms
 }
 
 func (m *MemoryStore) BackendName() string { return "in-memory-demo" }
 func (m *MemoryStore) Close()              {}
+
+// --- Images ---
+
+func (m *MemoryStore) CreateImage(_ context.Context, img *models.Image) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	img.ID = m.nextImageID
+	m.nextImageID++
+	img.SizeBytes = len(img.Data)
+	img.CreatedAt = time.Now()
+	cp := make([]byte, len(img.Data))
+	copy(cp, img.Data)
+	stored := *img
+	stored.Data = cp
+	m.images[img.ID] = stored
+	return nil
+}
+
+func (m *MemoryStore) GetImageByID(_ context.Context, id int) (*models.Image, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	img, ok := m.images[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return &img, nil
+}
 
 // --- Users ---
 
@@ -155,6 +169,19 @@ func (m *MemoryStore) UpdateUserProfile(_ context.Context, id int, fullName, pho
 		}
 	}
 	return nil, ErrNotFound
+}
+
+func (m *MemoryStore) UpdateUserAvatar(_ context.Context, id int, avatarURL string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.users {
+		if m.users[i].ID == id {
+			m.users[i].AvatarURL = avatarURL
+			m.users[i].UpdatedAt = time.Now()
+			return nil
+		}
+	}
+	return ErrNotFound
 }
 
 func (m *MemoryStore) UpdateUserPassword(_ context.Context, id int, passwordHash string) error {

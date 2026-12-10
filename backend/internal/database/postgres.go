@@ -20,10 +20,23 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(150) NOT NULL,
     phone VARCHAR(50) DEFAULT '',
     address TEXT DEFAULT '',
+    avatar_url TEXT DEFAULT '',
     role VARCHAR(20) NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'staff', 'admin')),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS images (
+    id SERIAL PRIMARY KEY,
+    filename VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    data BYTEA NOT NULL,
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -126,40 +139,74 @@ func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
 		return err
 	}
 
+	// Ensure default Super Admin user exists
+	for _, u := range DefaultSeedUsers() {
+		_, err := s.pool.Exec(ctx,
+			`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, is_active)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (email) DO NOTHING`,
+			u.Email, u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.IsActive,
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	// Seed products + embed images directly into Neon PostgreSQL images table
 	var productCount int
 	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM products").Scan(&productCount); err != nil {
 		return err
 	}
 	if productCount == 0 {
 		for _, p := range LoadSeedProducts() {
+			imgURL := ""
+			if fname, mime, raw, ok := ReadSeedImage(p.ImageURL); ok {
+				img := &models.Image{
+					Filename:  fname,
+					MimeType:  mime,
+					Data:      raw,
+					SizeBytes: len(raw),
+				}
+				if err := s.CreateImage(ctx, img); err == nil {
+					imgURL = fmt.Sprintf("/api/images/%d", img.ID)
+				}
+			}
 			_, err := s.pool.Exec(ctx,
 				`INSERT INTO products (category, emoji, name, spec, description, price, stock, image_url, is_active, is_featured, sold_count)
 				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-				p.Category, p.Emoji, p.Name, p.Spec, p.Description, p.Price, p.Stock, p.ImageURL, p.IsActive, p.IsFeatured, p.SoldCount,
+				p.Category, p.Emoji, p.Name, p.Spec, p.Description, p.Price, p.Stock, imgURL, p.IsActive, p.IsFeatured, p.SoldCount,
 			)
 			if err != nil {
 				return err
 			}
 		}
-	}
-
-	var userCount int
-	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM users").Scan(&userCount); err != nil {
-		return err
-	}
-	if userCount == 0 {
-		for _, u := range DefaultSeedUsers() {
-			_, err := s.pool.Exec(ctx,
-				`INSERT INTO users (email, password_hash, full_name, phone, address, role, is_active)
-				 VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (email) DO NOTHING`,
-				u.Email, u.PasswordHash, u.FullName, u.Phone, u.Address, u.Role, u.IsActive,
-			)
-			if err != nil {
-				return err
+	} else {
+		// Upgrade any existing products that still reference static /images/products/* paths into Neon DB
+		rows, err := s.pool.Query(ctx, `SELECT id, image_url FROM products WHERE image_url LIKE '/images/products/%'`)
+		if err == nil {
+			type legacyRow struct {
+				id  int
+				url string
+			}
+			var toUpgrade []legacyRow
+			for rows.Next() {
+				var r legacyRow
+				if rows.Scan(&r.id, &r.url) == nil {
+					toUpgrade = append(toUpgrade, r)
+				}
+			}
+			rows.Close()
+			for _, r := range toUpgrade {
+				if fname, mime, raw, ok := ReadSeedImage(r.url); ok {
+					img := &models.Image{Filename: fname, MimeType: mime, Data: raw, SizeBytes: len(raw)}
+					if err := s.CreateImage(ctx, img); err == nil {
+						_, _ = s.pool.Exec(ctx, `UPDATE products SET image_url = $1 WHERE id = $2`, fmt.Sprintf("/api/images/%d", img.ID), r.id)
+					}
+				}
 			}
 		}
 	}
 
+	// Seed default vouchers
 	var voucherCount int
 	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM vouchers").Scan(&voucherCount); err != nil {
 		return err
@@ -179,13 +226,35 @@ func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
 	return nil
 }
 
+// --- Images (Neon BYTEA) ---
+
+func (s *PostgresStore) CreateImage(ctx context.Context, img *models.Image) error {
+	return s.pool.QueryRow(ctx,
+		`INSERT INTO images (filename, mime_type, data, size_bytes, uploaded_by)
+		 VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at`,
+		img.Filename, img.MimeType, img.Data, len(img.Data), img.UploadedBy,
+	).Scan(&img.ID, &img.CreatedAt)
+}
+
+func (s *PostgresStore) GetImageByID(ctx context.Context, id int) (*models.Image, error) {
+	img := &models.Image{}
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, filename, mime_type, data, size_bytes, uploaded_by, created_at
+		 FROM images WHERE id = $1`, id,
+	).Scan(&img.ID, &img.Filename, &img.MimeType, &img.Data, &img.SizeBytes, &img.UploadedBy, &img.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return img, err
+}
+
 // --- Users ---
 
 func (s *PostgresStore) CreateUser(ctx context.Context, u *models.User) error {
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO users (email, password_hash, full_name, phone, address, role, is_active)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at, updated_at`,
-		strings.ToLower(strings.TrimSpace(u.Email)), u.PasswordHash, u.FullName, u.Phone, u.Address, u.Role, u.IsActive,
+		`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, is_active)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, created_at, updated_at`,
+		strings.ToLower(strings.TrimSpace(u.Email)), u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.IsActive,
 	).Scan(&u.ID, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
@@ -199,9 +268,9 @@ func (s *PostgresStore) CreateUser(ctx context.Context, u *models.User) error {
 func (s *PostgresStore) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	u := &models.User{}
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, full_name, phone, address, role, is_active, created_at, updated_at
+		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
 		 FROM users WHERE LOWER(email) = LOWER($1)`, strings.TrimSpace(email),
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -211,9 +280,9 @@ func (s *PostgresStore) GetUserByEmail(ctx context.Context, email string) (*mode
 func (s *PostgresStore) GetUserByID(ctx context.Context, id int) (*models.User, error) {
 	u := &models.User{}
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, full_name, phone, address, role, is_active, created_at, updated_at
+		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
 		 FROM users WHERE id = $1`, id,
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -225,13 +294,18 @@ func (s *PostgresStore) UpdateUserProfile(ctx context.Context, id int, fullName,
 	err := s.pool.QueryRow(ctx,
 		`UPDATE users SET full_name=$1, phone=$2, address=$3, updated_at=NOW()
 		 WHERE id=$4
-		 RETURNING id, email, password_hash, full_name, phone, address, role, is_active, created_at, updated_at`,
+		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at`,
 		fullName, phone, address, id,
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return u, err
+}
+
+func (s *PostgresStore) UpdateUserAvatar(ctx context.Context, id int, avatarURL string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET avatar_url=$1, updated_at=NOW() WHERE id=$2`, avatarURL, id)
+	return err
 }
 
 func (s *PostgresStore) UpdateUserPassword(ctx context.Context, id int, passwordHash string) error {
@@ -247,7 +321,7 @@ func (s *PostgresStore) UpdateUserPassword(ctx context.Context, id int, password
 
 func (s *PostgresStore) ListUsers(ctx context.Context) ([]models.User, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, email, full_name, phone, address, role, is_active, created_at, updated_at
+		`SELECT id, email, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
 		 FROM users ORDER BY id ASC`,
 	)
 	if err != nil {
@@ -257,7 +331,7 @@ func (s *PostgresStore) ListUsers(ctx context.Context) ([]models.User, error) {
 	users := []models.User{}
 	for rows.Next() {
 		var u models.User
-		if err := rows.Scan(&u.ID, &u.Email, &u.FullName, &u.Phone, &u.Address, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			return nil, err
 		}
 		users = append(users, u)
@@ -270,9 +344,9 @@ func (s *PostgresStore) UpdateUserAdmin(ctx context.Context, id int, role string
 	err := s.pool.QueryRow(ctx,
 		`UPDATE users SET role=$1, is_active=$2, updated_at=NOW()
 		 WHERE id=$3
-		 RETURNING id, email, full_name, phone, address, role, is_active, created_at, updated_at`,
+		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at`,
 		role, isActive, id,
-	).Scan(&u.ID, &u.Email, &u.FullName, &u.Phone, &u.Address, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

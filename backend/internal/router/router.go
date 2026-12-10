@@ -26,6 +26,7 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 	prodH := handlers.NewProductHandler(store)
 	orderH := handlers.NewOrderHandler(store)
 	adminH := handlers.NewAdminHandler(store, cfg)
+	imgH := handlers.NewImageHandler(store)
 
 	authLimiter := middleware.RateLimit(25, time.Minute)
 	authRequired := middleware.AuthRequired(cfg.JWTSecret, store)
@@ -53,6 +54,9 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 			auth.PUT("/password", authRequired, authH.ChangePassword)
 		}
 
+		// Public Images (served from Neon PostgreSQL)
+		api.GET("/images/:id", imgH.Serve)
+
 		// Public Products & Vouchers
 		api.GET("/products", prodH.List)
 		api.GET("/products/:id", prodH.Get)
@@ -71,7 +75,8 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		{
 			admin.GET("/dashboard", adminH.Dashboard)
 
-			// Product CRUD (Staff + Admin)
+			// Product CRUD & Image Upload to Neon (Staff + Admin)
+			admin.POST("/images", imgH.Upload)
 			admin.POST("/products", prodH.Create)
 			admin.PUT("/products/:id", prodH.Update)
 			admin.DELETE("/products/:id", middleware.RequireRoles(models.RoleAdmin), prodH.Delete)

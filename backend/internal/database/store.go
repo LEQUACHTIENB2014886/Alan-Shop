@@ -2,10 +2,11 @@ package database
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"log"
+	"path"
 
 	"alan-shop/backend/internal/models"
 	"golang.org/x/crypto/bcrypt"
@@ -13,6 +14,9 @@ import (
 
 //go:embed seed_products.json
 var seedProductsJSON []byte
+
+//go:embed seed_images/*
+var seedImagesFS embed.FS
 
 var (
 	ErrNotFound      = errors.New("resource not found")
@@ -37,11 +41,16 @@ type Store interface {
 	BackendName() string
 	Close()
 
+	// Images (stored directly in Neon PostgreSQL BYTEA)
+	CreateImage(ctx context.Context, img *models.Image) error
+	GetImageByID(ctx context.Context, id int) (*models.Image, error)
+
 	// Users
 	CreateUser(ctx context.Context, u *models.User) error
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
 	GetUserByID(ctx context.Context, id int) (*models.User, error)
 	UpdateUserProfile(ctx context.Context, id int, fullName, phone, address string) (*models.User, error)
+	UpdateUserAvatar(ctx context.Context, id int, avatarURL string) error
 	UpdateUserPassword(ctx context.Context, id int, passwordHash string) error
 	ListUsers(ctx context.Context) ([]models.User, error)
 	UpdateUserAdmin(ctx context.Context, id int, role string, isActive bool) (*models.User, error)
@@ -78,6 +87,28 @@ func LoadSeedProducts() []models.Product {
 	return products
 }
 
+// ReadSeedImage reads an embedded seed product image by its legacy path (e.g. /images/products/product-1.jpg).
+func ReadSeedImage(legacyPath string) (filename string, mimeType string, data []byte, ok bool) {
+	if legacyPath == "" {
+		return "", "", nil, false
+	}
+	base := path.Base(legacyPath)
+	b, err := seedImagesFS.ReadFile("seed_images/" + base)
+	if err != nil || len(b) == 0 {
+		return "", "", nil, false
+	}
+	mime := "image/jpeg"
+	switch path.Ext(base) {
+	case ".png":
+		mime = "image/png"
+	case ".webp":
+		mime = "image/webp"
+	case ".gif":
+		mime = "image/gif"
+	}
+	return base, mime, b, true
+}
+
 func DefaultSeedUsers() []models.User {
 	mkHash := func(pw string) string {
 		h, _ := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
@@ -90,6 +121,7 @@ func DefaultSeedUsers() []models.User {
 			FullName:     "Lê Quách Tiến",
 			Phone:        "",
 			Address:      "",
+			AvatarURL:    "",
 			Role:         models.RoleAdmin,
 			IsActive:     true,
 		},

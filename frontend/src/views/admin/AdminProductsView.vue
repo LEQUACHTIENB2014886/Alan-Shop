@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Plus, Pencil, Trash2, Search, X } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Search, X, Upload } from 'lucide-vue-next'
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -12,6 +12,7 @@ const products = ref([])
 const search = ref('')
 const modalOpen = ref(false)
 const editingId = ref(null)
+const uploadingImg = ref(false)
 
 const form = ref({
   category: '堅果',
@@ -66,6 +67,22 @@ function openEdit(p) {
   editingId.value = p.id
   form.value = { ...p }
   modalOpen.value = true
+}
+
+async function handleImageUpload(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  uploadingImg.value = true
+  try {
+    const res = await api.adminUploadImage(file)
+    form.value.image_url = res.url
+    ui.notify(ui.lang === 'vi' ? 'Đã lưu ảnh vào Neon Database!' : '圖片已儲存至 Neon 資料庫！')
+  } catch (err) {
+    ui.notify(err.message, 'error')
+  } finally {
+    uploadingImg.value = false
+    e.target.value = ''
+  }
 }
 
 async function save() {
@@ -224,8 +241,27 @@ onMounted(load)
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-stone-500 mb-1">Image URL</label>
-            <input v-model="form.image_url" placeholder="/images/products/product-1.jpg or https://..." class="w-full px-3 py-2 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700" />
+            <label class="block text-xs font-semibold text-stone-500 mb-1.5">
+              {{ ui.lang === 'vi' ? 'Ảnh sản phẩm (lưu trực tiếp vào Neon DB)' : '商品圖片（直接儲存至 Neon 資料庫）' }}
+            </label>
+            <div class="flex items-center gap-3">
+              <div class="w-16 h-16 rounded-xl overflow-hidden bg-cream-100 dark:bg-stone-800 border border-cream-300 dark:border-stone-700 flex items-center justify-center shrink-0">
+                <img v-if="form.image_url" :src="form.image_url" class="w-full h-full object-cover" />
+                <span v-else class="text-2xl">{{ form.emoji || '🛍️' }}</span>
+              </div>
+              <div class="flex-1 space-y-2">
+                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-stone-900 text-xs font-bold cursor-pointer hover:opacity-90 transition">
+                  <Upload class="w-3.5 h-3.5" />
+                  <span>{{ uploadingImg ? 'Uploading...' : (ui.lang === 'vi' ? 'Tải ảnh lên Neon' : '上傳圖片至資料庫') }}</span>
+                  <input type="file" accept="image/*" class="hidden" :disabled="uploadingImg" @change="handleImageUpload" />
+                </label>
+                <input
+                  v-model="form.image_url"
+                  placeholder="/api/images/1 or https://..."
+                  class="w-full px-3 py-1.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-xs"
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-stone-500 mb-1">Description</label>

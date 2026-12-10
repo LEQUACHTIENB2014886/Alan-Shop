@@ -142,6 +142,7 @@ type googleTokenInfo struct {
 	Email         string `json:"email"`
 	EmailVerified string `json:"email_verified"`
 	Name          string `json:"name"`
+	Picture       string `json:"picture"`
 	Sub           string `json:"sub"`
 }
 
@@ -206,6 +207,7 @@ func (h *AuthHandler) GoogleLogin(c *gin.Context) {
 			Email:        email,
 			PasswordHash: string(pwHash),
 			FullName:     fullName,
+			AvatarURL:    info.Picture,
 			Role:         role,
 			IsActive:     true,
 		}
@@ -213,6 +215,9 @@ func (h *AuthHandler) GoogleLogin(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create Gmail user"})
 			return
 		}
+	} else if info.Picture != "" && user.AvatarURL != info.Picture {
+		_ = h.store.UpdateUserAvatar(c.Request.Context(), user.ID, info.Picture)
+		user.AvatarURL = info.Picture
 	}
 
 	if !user.IsActive {

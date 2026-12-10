@@ -53,9 +53,17 @@ func Load() *Config {
 		}
 	}
 
+	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
+	if dbURL == "" {
+		dbURL = strings.TrimSpace(os.Getenv("POSTGRES_URL"))
+	}
+	if dbURL == "" {
+		dbURL = strings.TrimSpace(os.Getenv("NEON_DATABASE_URL"))
+	}
+
 	return &Config{
 		Port:           port,
-		DatabaseURL:    os.Getenv("DATABASE_URL"),
+		DatabaseURL:    dbURL,
 		JWTSecret:      jwtSecret,
 		AllowedOrigins: origins,
 		Env:            env,

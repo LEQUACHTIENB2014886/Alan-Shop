@@ -57,6 +57,19 @@ export const api = {
 
   // Admin
   adminDashboard: () => request('/api/admin/dashboard'),
+  adminUploadImage: async (file) => {
+    const token = localStorage.getItem('alan_token')
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await fetch(`${API_BASE}/api/admin/images`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`)
+    return data
+  },
   adminCreateProduct: (payload) => request('/api/admin/products', { method: 'POST', body: JSON.stringify(payload) }),
   adminUpdateProduct: (id, payload) => request(`/api/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   adminDeleteProduct: (id) => request(`/api/admin/products/${id}`, { method: 'DELETE' }),

@@ -125,6 +125,18 @@ func (h *OrderHandler) Create(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Product #%d not found", it.ProductID)})
 			return
 		}
+		if !prod.IsActive {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Sản phẩm %s hiện đã ngừng bán", prod.Name)})
+			return
+		}
+		if prod.Price <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Sản phẩm %s cần liên hệ báo giá trước khi đặt", prod.Name)})
+			return
+		}
+		if prod.Stock < it.Quantity {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Sản phẩm %s chỉ còn %d sản phẩm trong kho", prod.Name, prod.Stock)})
+			return
+		}
 		pid := prod.ID
 		lineSub := prod.Price * it.Quantity
 		subtotal += lineSub
