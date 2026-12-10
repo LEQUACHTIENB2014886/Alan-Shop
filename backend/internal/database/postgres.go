@@ -158,9 +158,31 @@ func (s *PostgresStore) BackendName() string { return "neon-postgresql" }
 func (s *PostgresStore) Close()              { s.pool.Close() }
 
 func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
+	// Acquire a PostgreSQL advisory lock so concurrent Vercel serverless cold starts
+	// never race or insert duplicate seed records.
+	conn, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+
+	const seedLockKey int64 = 98765432101
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, seedLockKey); err != nil {
+		return err
+	}
+	defer func() {
+		_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, seedLockKey)
+	}()
+
 	if _, err := s.pool.Exec(ctx, initSchemaSQL); err != nil {
 		return err
 	}
+
+	// Clean up any duplicate products created by earlier concurrent cold starts
+	_, _ = s.pool.Exec(ctx, `
+		DELETE FROM products a USING products b
+		WHERE a.id > b.id AND a.name = b.name AND COALESCE(a.spec,'') = COALESCE(b.spec,'')
+	`)
 
 	// Ensure default Super Admin user exists
 	for _, u := range DefaultSeedUsers() {
