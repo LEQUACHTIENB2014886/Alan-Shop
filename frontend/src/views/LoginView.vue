@@ -1,8 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-vue-next'
-import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
@@ -15,90 +14,18 @@ const email = ref('')
 const password = ref('')
 const showPw = ref(false)
 const error = ref('')
-const googleClientId = ref(import.meta.env.VITE_GOOGLE_CLIENT_ID || '')
-const googleBtnContainer = ref(null)
-const googleReady = ref(false)
-
-function finishLogin(user) {
-  ui.notify(`${ui.t('welcomeBack')}, ${user.full_name}!`)
-  const redirect = route.query.redirect || '/'
-  router.push(redirect)
-}
 
 async function handleSubmit() {
   error.value = ''
   try {
     const user = await auth.login(email.value, password.value)
-    finishLogin(user)
+    ui.notify(`${ui.t('welcomeBack')}, ${user.full_name}!`)
+    const redirect = route.query.redirect || '/'
+    router.push(redirect)
   } catch (err) {
     error.value = err.message
   }
 }
-
-async function handleGoogleCallback(response) {
-  if (!response?.credential) return
-  error.value = ''
-  try {
-    const user = await auth.loginWithGoogle(response.credential)
-    finishLogin(user)
-  } catch (err) {
-    error.value = err.message
-  }
-}
-
-function loadGoogleScript() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.accounts?.id) {
-      resolve()
-      return
-    }
-    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]')
-    if (existing) {
-      existing.addEventListener('load', resolve)
-      existing.addEventListener('error', reject)
-      return
-    }
-    const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
-    script.async = true
-    script.defer = true
-    script.onload = resolve
-    script.onerror = reject
-    document.head.appendChild(script)
-  })
-}
-
-onMounted(async () => {
-  if (!googleClientId.value) {
-    try {
-      const cfg = await api.authConfig()
-      if (cfg.google_client_id) {
-        googleClientId.value = cfg.google_client_id
-      }
-    } catch {}
-  }
-
-  if (googleClientId.value) {
-    try {
-      await loadGoogleScript()
-      window.google.accounts.id.initialize({
-        client_id: googleClientId.value,
-        callback: handleGoogleCallback,
-      })
-      if (googleBtnContainer.value) {
-        window.google.accounts.id.renderButton(googleBtnContainer.value, {
-          theme: ui.dark ? 'filled_black' : 'outline',
-          size: 'large',
-          shape: 'pill',
-          width: 340,
-          text: 'signin_with',
-          locale: ui.lang === 'zh' ? 'zh_TW' : ui.lang,
-        })
-        googleReady.value = true
-      }
-    } catch {}
-  }
-})
 </script>
 
 <template>
@@ -114,46 +41,9 @@ onMounted(async () => {
         </p>
       </div>
 
-      <!-- Google / Gmail Sign-In -->
-      <div class="mb-5">
-        <div
-          v-show="googleReady"
-          ref="googleBtnContainer"
-          class="flex justify-center"
-        ></div>
-
-        <button
-          v-if="!googleReady"
-          type="button"
-          @click="error = ui.t('googleNotConfigured')"
-          class="w-full py-2.5 px-4 rounded-xl border border-cream-300 dark:border-stone-700 bg-white dark:bg-stone-950 hover:bg-cream-50 dark:hover:bg-stone-800 font-semibold text-sm flex items-center justify-center gap-2.5 transition"
-        >
-          <svg class="w-5 h-5" viewBox="0 0 24 24">
-            <path fill="#EA4335" d="M12 5.04c1.9 0 3.53.66 4.84 1.94l3.6-3.6C18.26 1.33 15.4 0 12 0 7.31 0 3.25 2.69 1.28 6.6l4.2 3.26C6.48 6.95 9.02 5.04 12 5.04z"/>
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.76 2.92c2.2-2.03 3.66-5.02 3.66-8.74z"/>
-            <path fill="#FBBC05" d="M5.48 14.14a7.17 7.17 0 0 1 0-4.28L1.28 6.6A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.2-3.26z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.92c-1.08.72-2.45 1.16-4.17 1.16-2.98 0-5.52-1.91-6.52-4.57l-4.2 3.26C3.25 21.31 7.31 24 12 24z"/>
-          </svg>
-          <span>{{ ui.t('loginWithGoogle') }}</span>
-        </button>
-      </div>
-
-      <!-- Divider -->
-      <div class="relative my-5">
-        <div class="absolute inset-0 flex items-center">
-          <div class="w-full border-t border-cream-200 dark:border-stone-800"></div>
-        </div>
-        <div class="relative flex justify-center text-xs">
-          <span class="px-3 bg-white dark:bg-stone-900 text-stone-400 font-medium">
-            {{ ui.t('orLoginEmail') }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Email / Password Form -->
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-stone-500 mb-1.5">Email / Gmail</label>
+          <label class="block text-xs font-semibold text-stone-500 mb-1.5">Email</label>
           <input
             v-model="email"
             type="email"
