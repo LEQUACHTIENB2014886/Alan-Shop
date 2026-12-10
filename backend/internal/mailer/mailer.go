@@ -26,29 +26,40 @@ func (m *Mailer) IsConfigured() bool {
 	return m.cfg.ResendAPIKey != "" || (m.cfg.SMTPUser != "" && m.cfg.SMTPPass != "")
 }
 
-func (m *Mailer) SendOTP(toEmail, code string) error {
-	subject := fmt.Sprintf("[Alan Shop] Mã xác nhận đăng nhập: %s", code)
+func (m *Mailer) SendOTP(toEmail, code, magicLink string) error {
+	subject := fmt.Sprintf("[Alan Shop] Xác nhận Email đăng nhập: %s", code)
+	buttonHTML := ""
+	if magicLink != "" {
+		buttonHTML = fmt.Sprintf(`
+    <div style="text-align:center;margin:22px 0;">
+      <a href="%s" style="display:inline-block;background:#b8321f;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:12px;">
+        ✅ Xác nhận Email &amp; Đăng nhập ngay
+      </a>
+    </div>`, magicLink)
+	}
+
 	htmlBody := fmt.Sprintf(`
 <!DOCTYPE html>
 <html>
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#faf7f0;padding:24px;margin:0;">
-  <div style="max-width:460px;margin:0 auto;background:#ffffff;border-radius:20px;padding:32px;border:1px solid #e6dfcd;">
-    <div style="text-align:center;margin-bottom:20px;">
-      <div style="font-size:28px;">🇻🇳</div>
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:20px;padding:32px;border:1px solid #e6dfcd;">
+    <div style="text-align:center;margin-bottom:18px;">
+      <div style="font-size:30px;">🇻🇳</div>
       <h2 style="margin:8px 0 4px;color:#2a2418;">Alan Shop — 艾倫專業越南代購</h2>
-      <p style="margin:0;color:#7a705e;font-size:13px;">Email Verification Code / Mã xác nhận đăng nhập / 登入驗證碼</p>
+      <p style="margin:0;color:#7a705e;font-size:13px;">Xác nhận Email đăng nhập / Email Sign-In / 信箱登入驗證</p>
     </div>
-    <div style="background:#fef3f0;border:1px solid #fbc9ba;border-radius:14px;padding:20px;text-align:center;margin:20px 0;">
-      <div style="font-size:34px;font-weight:800;letter-spacing:8px;color:#b8321f;font-family:monospace;">%s</div>
+    %s
+    <p style="text-align:center;font-size:12px;color:#7a705e;margin:12px 0 6px;">Hoặc nhập mã 6 số / Or enter 6-digit code:</p>
+    <div style="background:#fef3f0;border:1px solid #fbc9ba;border-radius:14px;padding:16px;text-align:center;margin:8px 0 20px;">
+      <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#b8321f;font-family:monospace;">%s</div>
     </div>
-    <p style="font-size:13px;color:#57534e;line-height:1.6;">
-      Mã xác nhận có hiệu lực trong <strong>5 phút</strong>. Không chia sẻ mã này cho bất kỳ ai.<br/>
-      This code expires in <strong>5 minutes</strong>. Do not share it with anyone.<br/>
-      此驗證碼將於 <strong>5 分鐘</strong>內失效，請勿透露給他人。
+    <p style="font-size:12px;color:#57534e;line-height:1.6;">
+      Liên kết và mã xác nhận có hiệu lực trong <strong>5 phút</strong>. Không chia sẻ email này cho bất kỳ ai.<br/>
+      Valid for <strong>5 minutes</strong>. Do not share this email with anyone.
     </p>
   </div>
 </body>
-</html>`, code)
+</html>`, buttonHTML, code)
 
 	// Priority 1: Resend API (HTTPS, ideal for Vercel Serverless)
 	if m.cfg.ResendAPIKey != "" {

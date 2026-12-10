@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -244,7 +245,17 @@ func (h *AuthHandler) RequestOTP(c *gin.Context) {
 		return
 	}
 
-	if err := h.mailer.SendOTP(email, code); err != nil {
+	origin := c.GetHeader("Origin")
+	if origin == "" {
+		scheme := "https"
+		if c.Request.TLS == nil && c.GetHeader("X-Forwarded-Proto") != "https" {
+			scheme = "http"
+		}
+		origin = fmt.Sprintf("%s://%s", scheme, c.Request.Host)
+	}
+	magicLink := fmt.Sprintf("%s/login?email=%s&code=%s", strings.TrimRight(origin, "/"), url.QueryEscape(email), code)
+
+	if err := h.mailer.SendOTP(email, code, magicLink); err != nil {
 		if errors.Is(err, mailer.ErrNotConfigured) {
 			if h.cfg.Env != "production" {
 				c.JSON(http.StatusOK, gin.H{
