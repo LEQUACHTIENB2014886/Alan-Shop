@@ -1,0 +1,155 @@
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Users,
+  Store,
+  LogOut,
+  Menu,
+  X,
+  Sun,
+  Moon,
+  Languages,
+} from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
+import { useUiStore } from '@/stores/ui'
+
+const router = useRouter()
+const auth = useAuthStore()
+const ui = useUiStore()
+const sidebarOpen = ref(false)
+
+function logout() {
+  auth.logout()
+  router.push('/login')
+}
+</script>
+
+<template>
+  <div class="min-h-screen flex bg-cream-100 dark:bg-stone-950">
+    <!-- Mobile backdrop -->
+    <div
+      v-if="sidebarOpen"
+      @click="sidebarOpen = false"
+      class="fixed inset-0 bg-black/50 z-40 lg:hidden"
+    ></div>
+
+    <!-- Sidebar -->
+    <aside
+      class="fixed lg:static inset-y-0 left-0 z-50 w-64 bg-stone-950 text-stone-100 flex flex-col transition-transform duration-200 lg:translate-x-0"
+      :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+    >
+      <div class="h-16 px-5 flex items-center justify-between border-b border-stone-800">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🇻🇳</span>
+          <div>
+            <div class="font-extrabold text-sm tracking-tight">Alan Shop Admin</div>
+            <div class="text-[10px] uppercase tracking-widest text-gold-400 font-bold">
+              {{ auth.user?.role }} portal
+            </div>
+          </div>
+        </div>
+        <button @click="sidebarOpen = false" class="lg:hidden p-1 text-stone-400">
+          <X class="w-5 h-5" />
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <RouterLink
+          to="/admin"
+          exact-active-class="bg-brand-600 text-white"
+          @click="sidebarOpen = false"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
+        >
+          <LayoutDashboard class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Tổng quan' : '數據總覽' }}
+        </RouterLink>
+        <RouterLink
+          to="/admin/orders"
+          active-class="bg-brand-600 text-white"
+          @click="sidebarOpen = false"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
+        >
+          <ShoppingCart class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Quản lý đơn hàng' : '訂單管理' }}
+        </RouterLink>
+        <RouterLink
+          to="/admin/products"
+          active-class="bg-brand-600 text-white"
+          @click="sidebarOpen = false"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
+        >
+          <Package class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Quản lý sản phẩm' : '商品管理' }}
+        </RouterLink>
+        <RouterLink
+          v-if="auth.isAdmin"
+          to="/admin/users"
+          active-class="bg-brand-600 text-white"
+          @click="sidebarOpen = false"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
+        >
+          <Users class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Tài khoản & Phân quyền' : '帳號與權限管理' }}
+        </RouterLink>
+      </nav>
+
+      <div class="p-3 border-t border-stone-800 space-y-1">
+        <RouterLink
+          to="/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 transition"
+        >
+          <Store class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Về trang bán hàng' : '返回前台商店' }}
+        </RouterLink>
+        <button
+          @click="logout"
+          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-red-400 hover:bg-red-950/50 transition"
+        >
+          <LogOut class="w-4 h-4" />
+          {{ ui.t('logout') }}
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-white dark:bg-stone-900 border-b border-cream-300 dark:border-stone-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button
+            @click="sidebarOpen = true"
+            class="lg:hidden p-2 rounded-lg border border-cream-300 dark:border-stone-700"
+          >
+            <Menu class="w-5 h-5" />
+          </button>
+          <h1 class="font-bold text-base sm:text-lg truncate">
+            {{ ui.lang === 'vi' ? 'Hệ thống quản trị Alan Shop' : '艾倫代購後台管理系統' }}
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button @click="ui.toggleLang" class="px-2.5 py-1.5 rounded-lg border border-cream-300 dark:border-stone-700 text-xs font-bold flex items-center gap-1">
+            <Languages class="w-3.5 h-3.5" /> {{ ui.lang === 'vi' ? 'VI' : '繁中' }}
+          </button>
+          <button @click="ui.toggleTheme" class="p-2 rounded-lg border border-cream-300 dark:border-stone-700">
+            <Sun v-if="ui.dark" class="w-4 h-4 text-gold-400" />
+            <Moon v-else class="w-4 h-4 text-stone-600" />
+          </button>
+          <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-cream-200 dark:border-stone-800">
+            <div class="text-right leading-tight">
+              <div class="text-xs font-bold">{{ auth.user?.full_name }}</div>
+              <div class="text-[10px] uppercase text-brand-600 font-bold">{{ auth.user?.role }}</div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <RouterView />
+      </div>
+    </div>
+  </div>
+</template>

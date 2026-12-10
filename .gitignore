@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build outputs
+frontend/dist/
+backend/bin/
+*.exe
+
+# Environment files
+.env
+.env.local
+backend/.env
+frontend/.env.local
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/

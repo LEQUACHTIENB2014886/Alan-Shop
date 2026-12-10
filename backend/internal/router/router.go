@@ -1,0 +1,83 @@
+package router
+
+import (
+	"net/http"
+
+	"alan-shop/backend/internal/config"
+	"alan-shop/backend/internal/database"
+	"alan-shop/backend/internal/handlers"
+	"alan-shop/backend/internal/middleware"
+	"alan-shop/backend/internal/models"
+	"github.com/gin-gonic/gin"
+)
+
+func New(cfg *config.Config, store database.Store) *gin.Engine {
+	if cfg.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(middleware.CORS(cfg.AllowedOrigins))
+
+	authH := handlers.NewAuthHandler(store, cfg.JWTSecret)
+	prodH := handlers.NewProductHandler(store)
+	orderH := handlers.NewOrderHandler(store)
+	adminH := handlers.NewAdminHandler(store)
+
+	api := r.Group("/api")
+	{
+		api.GET("/health", func(c *gin.Context) {
+			c.JSON(http.StatusOK, gin.H{
+				"status":   "ok",
+				"service":  "alan-shop-go-api",
+				"database": store.BackendName(),
+			})
+		})
+
+		// Auth
+		auth := api.Group("/auth")
+		{
+			auth.POST("/register", authH.Register)
+			auth.POST("/login", authH.Login)
+			auth.GET("/me", middleware.AuthRequired(cfg.JWTSecret), authH.Me)
+			auth.PUT("/profile", middleware.AuthRequired(cfg.JWTSecret), authH.UpdateProfile)
+			auth.PUT("/password", middleware.AuthRequired(cfg.JWTSecret), authH.ChangePassword)
+		}
+
+		// Public Products & Vouchers
+		api.GET("/products", prodH.List)
+		api.GET("/products/:id", prodH.Get)
+		api.GET("/vouchers", orderH.ListVouchers)
+		api.GET("/vouchers/validate", orderH.ValidateVoucher)
+
+		// Orders (Guest or Authenticated)
+		api.POST("/orders", middleware.OptionalAuth(cfg.JWTSecret), orderH.Create)
+		api.GET("/orders/track/:code", orderH.GetByCode)
+		api.GET("/orders/mine", middleware.AuthRequired(cfg.JWTSecret), orderH.MyOrders)
+
+		// Admin & Staff RBAC Routes
+		admin := api.Group("/admin")
+		admin.Use(middleware.AuthRequired(cfg.JWTSecret))
+		admin.Use(middleware.RequireRoles(models.RoleAdmin, models.RoleStaff))
+		{
+			admin.GET("/dashboard", adminH.Dashboard)
+
+			// Product CRUD (Staff + Admin)
+			admin.POST("/products", prodH.Create)
+			admin.PUT("/products/:id", prodH.Update)
+			admin.DELETE("/products/:id", middleware.RequireRoles(models.RoleAdmin), prodH.Delete)
+
+			// Order Management (Staff + Admin)
+			admin.GET("/orders", orderH.ListAll)
+			admin.PATCH("/orders/:id/status", orderH.UpdateStatus)
+			admin.DELETE("/orders/:id", middleware.RequireRoles(models.RoleAdmin), orderH.Delete)
+
+			// User & Role Management (Admin ONLY)
+			admin.GET("/users", middleware.RequireRoles(models.RoleAdmin), adminH.ListUsers)
+			admin.PATCH("/users/:id", middleware.RequireRoles(models.RoleAdmin), adminH.UpdateUser)
+		}
+	}
+
+	return r
+}
