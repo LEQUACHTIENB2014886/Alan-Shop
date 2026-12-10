@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"alan-shop/backend/internal/config"
 	"alan-shop/backend/internal/database"
 	"alan-shop/backend/internal/models"
 	"github.com/gin-gonic/gin"
@@ -12,10 +13,11 @@ import (
 
 type AdminHandler struct {
 	store database.Store
+	cfg   *config.Config
 }
 
-func NewAdminHandler(store database.Store) *AdminHandler {
-	return &AdminHandler{store: store}
+func NewAdminHandler(store database.Store, cfg *config.Config) *AdminHandler {
+	return &AdminHandler{store: store, cfg: cfg}
 }
 
 func (h *AdminHandler) Dashboard(c *gin.Context) {
@@ -59,10 +61,21 @@ func (h *AdminHandler) UpdateUser(c *gin.Context) {
 		return
 	}
 
-	// Prevent self-demotion or self-deactivation
+	target, err := h.store.GetUserByID(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+
+	// Protect Super Admin email from being demoted or locked
+	if h.cfg.IsSuperAdminEmail(target.Email) && (req.Role != models.RoleAdmin || !req.IsActive) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Không thể hạ quyền hoặc khóa tài khoản Super Admin"})
+		return
+	}
+
 	currentUserID := c.GetInt("user_id")
 	if currentUserID == id && (req.Role != models.RoleAdmin || !req.IsActive) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "You cannot demote or disable your own admin account"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Không thể tự hạ quyền hoặc khóa tài khoản của chính mình"})
 		return
 	}
 

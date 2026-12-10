@@ -3,8 +3,10 @@ package middleware
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
+	"alan-shop/backend/internal/database"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -37,6 +39,9 @@ func parseToken(secret, authHeader string) (*Claims, error) {
 	}
 	raw := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 	token, err := jwt.ParseWithClaims(raw, &Claims{}, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrTokenSignatureInvalid
+		}
 		return []byte(secret), nil
 	})
 	if err != nil || !token.Valid {
@@ -49,26 +54,34 @@ func parseToken(secret, authHeader string) (*Claims, error) {
 	return claims, nil
 }
 
-func AuthRequired(secret string) gin.HandlerFunc {
+// AuthRequired verifies the JWT and re-checks the user's active status and current role in the store.
+func AuthRequired(secret string, store database.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		claims, err := parseToken(secret, c.GetHeader("Authorization"))
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
 			return
 		}
-		c.Set("user_id", claims.UserID)
-		c.Set("user_email", claims.Email)
-		c.Set("user_role", claims.Role)
+		user, err := store.GetUserByID(c.Request.Context(), claims.UserID)
+		if err != nil || !user.IsActive {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Account unavailable or disabled"})
+			return
+		}
+		c.Set("user_id", user.ID)
+		c.Set("user_email", user.Email)
+		c.Set("user_role", user.Role)
 		c.Next()
 	}
 }
 
-func OptionalAuth(secret string) gin.HandlerFunc {
+func OptionalAuth(secret string, store database.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if claims, err := parseToken(secret, c.GetHeader("Authorization")); err == nil {
-			c.Set("user_id", claims.UserID)
-			c.Set("user_email", claims.Email)
-			c.Set("user_role", claims.Role)
+			if user, err := store.GetUserByID(c.Request.Context(), claims.UserID); err == nil && user.IsActive {
+				c.Set("user_id", user.ID)
+				c.Set("user_email", user.Email)
+				c.Set("user_role", user.Role)
+			}
 		}
 		c.Next()
 	}
@@ -87,6 +100,50 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 		}
 		if !allowed[role.(string)] {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
+			return
+		}
+		c.Next()
+	}
+}
+
+// SecurityHeaders adds hardened HTTP response headers to mitigate XSS, clickjacking, and MIME sniffing.
+func SecurityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Header("X-XSS-Protection", "1; mode=block")
+		c.Next()
+	}
+}
+
+// RateLimit protects authentication endpoints from brute-force attempts per client IP.
+func RateLimit(maxRequests int, window time.Duration) gin.HandlerFunc {
+	type bucket struct {
+		count int
+		reset time.Time
+	}
+	var mu sync.Mutex
+	buckets := map[string]*bucket{}
+
+	return func(c *gin.Context) {
+		ip := c.ClientIP()
+		now := time.Now()
+
+		mu.Lock()
+		b, ok := buckets[ip]
+		if !ok || now.After(b.reset) {
+			b = &bucket{count: 0, reset: now.Add(window)}
+			buckets[ip] = b
+		}
+		b.count++
+		exceeded := b.count > maxRequests
+		mu.Unlock()
+
+		if exceeded {
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
+				"error": "Too many attempts. Please wait a minute and try again.",
+			})
 			return
 		}
 		c.Next()

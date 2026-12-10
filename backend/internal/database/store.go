@@ -85,30 +85,12 @@ func DefaultSeedUsers() []models.User {
 	}
 	return []models.User{
 		{
-			Email:        "admin@alanshop.com",
+			Email:        "lequachtien123@gmail.com",
 			PasswordHash: mkHash("Admin@123"),
-			FullName:     "Alan Admin",
-			Phone:        "0912-345-678",
-			Address:      "台北市信義區松仁路100號",
+			FullName:     "Lê Quách Tiến",
+			Phone:        "",
+			Address:      "",
 			Role:         models.RoleAdmin,
-			IsActive:     true,
-		},
-		{
-			Email:        "staff@alanshop.com",
-			PasswordHash: mkHash("Staff@123"),
-			FullName:     "Aileen Staff",
-			Phone:        "0922-333-444",
-			Address:      "新北市板橋區縣民大道二段",
-			Role:         models.RoleStaff,
-			IsActive:     true,
-		},
-		{
-			Email:        "customer@alanshop.com",
-			PasswordHash: mkHash("Customer@123"),
-			FullName:     "王小明",
-			Phone:        "0988-777-666",
-			Address:      "台中市西屯區臺灣大道三段",
-			Role:         models.RoleCustomer,
 			IsActive:     true,
 		},
 	}

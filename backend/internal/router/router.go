@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"time"
 
 	"alan-shop/backend/internal/config"
 	"alan-shop/backend/internal/database"
@@ -18,12 +19,17 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 
 	r := gin.New()
 	r.Use(gin.Recovery())
+	r.Use(middleware.SecurityHeaders())
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
 
-	authH := handlers.NewAuthHandler(store, cfg.JWTSecret)
+	authH := handlers.NewAuthHandler(store, cfg)
 	prodH := handlers.NewProductHandler(store)
 	orderH := handlers.NewOrderHandler(store)
-	adminH := handlers.NewAdminHandler(store)
+	adminH := handlers.NewAdminHandler(store, cfg)
+
+	authLimiter := middleware.RateLimit(25, time.Minute)
+	authRequired := middleware.AuthRequired(cfg.JWTSecret, store)
+	optionalAuth := middleware.OptionalAuth(cfg.JWTSecret, store)
 
 	api := r.Group("/api")
 	{
@@ -38,11 +44,13 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		// Auth
 		auth := api.Group("/auth")
 		{
-			auth.POST("/register", authH.Register)
-			auth.POST("/login", authH.Login)
-			auth.GET("/me", middleware.AuthRequired(cfg.JWTSecret), authH.Me)
-			auth.PUT("/profile", middleware.AuthRequired(cfg.JWTSecret), authH.UpdateProfile)
-			auth.PUT("/password", middleware.AuthRequired(cfg.JWTSecret), authH.ChangePassword)
+			auth.GET("/config", authH.PublicConfig)
+			auth.POST("/register", authLimiter, authH.Register)
+			auth.POST("/login", authLimiter, authH.Login)
+			auth.POST("/google", authLimiter, authH.GoogleLogin)
+			auth.GET("/me", authRequired, authH.Me)
+			auth.PUT("/profile", authRequired, authH.UpdateProfile)
+			auth.PUT("/password", authRequired, authH.ChangePassword)
 		}
 
 		// Public Products & Vouchers
@@ -52,13 +60,13 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		api.GET("/vouchers/validate", orderH.ValidateVoucher)
 
 		// Orders (Guest or Authenticated)
-		api.POST("/orders", middleware.OptionalAuth(cfg.JWTSecret), orderH.Create)
+		api.POST("/orders", optionalAuth, orderH.Create)
 		api.GET("/orders/track/:code", orderH.GetByCode)
-		api.GET("/orders/mine", middleware.AuthRequired(cfg.JWTSecret), orderH.MyOrders)
+		api.GET("/orders/mine", authRequired, orderH.MyOrders)
 
 		// Admin & Staff RBAC Routes
 		admin := api.Group("/admin")
-		admin.Use(middleware.AuthRequired(cfg.JWTSecret))
+		admin.Use(authRequired)
 		admin.Use(middleware.RequireRoles(models.RoleAdmin, models.RoleStaff))
 		{
 			admin.GET("/dashboard", adminH.Dashboard)

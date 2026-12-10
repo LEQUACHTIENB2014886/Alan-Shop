@@ -56,15 +56,14 @@ func NewMemoryStore() *MemoryStore {
 		ms.vouchers = append(ms.vouchers, v)
 	}
 
-	// Seed 2 sample orders so admin dashboard looks alive immediately
-	custID := 3
+	// Seed 1 sample order so admin dashboard looks alive immediately
 	p1 := 1
 	p2 := 32
 	ms.orders = []models.Order{
 		{
 			ID:              ms.nextOrderID,
 			OrderCode:       "VN261210-1001",
-			UserID:          &custID,
+			UserID:          nil,
 			CustomerName:    "王小明",
 			CustomerPhone:   "0988-777-666",
 			CustomerContact: "LINE: ming_wang",

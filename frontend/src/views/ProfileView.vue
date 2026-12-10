@@ -61,9 +61,13 @@ onMounted(async () => {
           <p class="text-sm text-stone-500">{{ auth.user?.email }}</p>
         </div>
       </div>
-      <span class="px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-        Role: {{ auth.user?.role }}
-      </span>
+      <RouterLink
+        v-if="auth.canAccessAdmin"
+        to="/admin"
+        class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition"
+      >
+        🛡️ {{ ui.t('adminPanel') }}
+      </RouterLink>
     </div>
 
     <!-- Tabs -->

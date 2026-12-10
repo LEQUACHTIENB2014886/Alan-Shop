@@ -132,9 +132,9 @@ function handleLogout() {
               <div class="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center uppercase">
                 {{ auth.user?.full_name?.slice(0, 1) || 'U' }}
               </div>
-              <div class="text-left leading-tight max-w-[110px] truncate">
+              <div class="text-left leading-tight max-w-[120px] truncate">
                 <div class="text-xs font-semibold truncate">{{ auth.user?.full_name }}</div>
-                <div class="text-[10px] uppercase tracking-wider text-brand-600 dark:text-brand-400 font-bold">
+                <div v-if="auth.canAccessAdmin" class="text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-bold">
                   {{ auth.user?.role }}
                 </div>
               </div>

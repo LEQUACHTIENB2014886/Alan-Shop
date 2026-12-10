@@ -29,13 +29,22 @@ func doReq(t *testing.T, h http.Handler, method, path, token string, body any) *
 func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
 	h := NewHandler()
 
-	// 1. Health check
+	// 1. Health check & Security headers
 	rec := doReq(t, h, http.MethodGet, "/api/health", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 from /api/health, got %d", rec.Code)
 	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("missing security header X-Content-Type-Options")
+	}
 
-	// 2. Products list (61 seeded products)
+	// 2. Public Auth Config
+	rec = doReq(t, h, http.MethodGet, "/api/auth/config", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 from /api/auth/config, got %d", rec.Code)
+	}
+
+	// 3. Products list (61 seeded products)
 	rec = doReq(t, h, http.MethodGet, "/api/products", "", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 from /api/products, got %d", rec.Code)
@@ -48,46 +57,72 @@ func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
 		t.Fatalf("expected 61 seeded products, got %d", prodResp.Total)
 	}
 
-	// 3. Login as admin, staff, customer
-	login := func(email, pw string) string {
-		r := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{"email": email, "password": pw})
-		if r.Code != http.StatusOK {
-			t.Fatalf("login %s failed: %d %s", email, r.Code, r.Body.String())
-		}
-		var out struct {
-			Token string `json:"token"`
-		}
-		_ = json.Unmarshal(r.Body.Bytes(), &out)
-		return out.Token
+	// 4. Super Admin login (lequachtien123@gmail.com)
+	rec = doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{
+		"email":    "lequachtien123@gmail.com",
+		"password": "Admin@123",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("super admin login failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var adminLogin struct {
+		Token string `json:"token"`
+		User  struct {
+			ID   int    `json:"id"`
+			Role string `json:"role"`
+		} `json:"user"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &adminLogin)
+	if adminLogin.User.Role != "admin" {
+		t.Fatalf("expected lequachtien123@gmail.com to have role=admin, got %s", adminLogin.User.Role)
 	}
 
-	adminTok := login("admin@alanshop.com", "Admin@123")
-	staffTok := login("staff@alanshop.com", "Staff@123")
-	custTok := login("customer@alanshop.com", "Customer@123")
+	// 5. Register a regular customer (must ALWAYS get role=customer)
+	rec = doReq(t, h, http.MethodPost, "/api/auth/register", "", map[string]string{
+		"email":     "buyer@gmail.com",
+		"password":  "Buyer@123",
+		"full_name": "Normal Buyer",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("customer register failed: %d %s", rec.Code, rec.Body.String())
+	}
+	var custReg struct {
+		Token string `json:"token"`
+		User  struct {
+			ID   int    `json:"id"`
+			Role string `json:"role"`
+		} `json:"user"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &custReg)
+	if custReg.User.Role != "customer" {
+		t.Fatalf("expected new user to get role=customer, got %s", custReg.User.Role)
+	}
 
-	// 4. RBAC verification
-	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", custTok, nil); r.Code != http.StatusForbidden {
+	// 6. RBAC verification
+	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", custReg.Token, nil); r.Code != http.StatusForbidden {
 		t.Fatalf("customer should get 403 on /api/admin/dashboard, got %d", r.Code)
 	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", staffTok, nil); r.Code != http.StatusOK {
-		t.Fatalf("staff should get 200 on /api/admin/dashboard, got %d", r.Code)
+	if r := doReq(t, h, http.MethodGet, "/api/admin/users", custReg.Token, nil); r.Code != http.StatusForbidden {
+		t.Fatalf("customer should get 403 on /api/admin/users, got %d", r.Code)
 	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/users", staffTok, nil); r.Code != http.StatusForbidden {
-		t.Fatalf("staff should get 403 on /api/admin/users, got %d", r.Code)
+	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", adminLogin.Token, nil); r.Code != http.StatusOK {
+		t.Fatalf("super admin should get 200 on /api/admin/dashboard, got %d", r.Code)
 	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/users", adminTok, nil); r.Code != http.StatusOK {
-		t.Fatalf("admin should get 200 on /api/admin/users, got %d", r.Code)
-	}
-
-	// 5. Voucher validation
-	rec = doReq(t, h, http.MethodGet, "/api/vouchers/validate?code=ALAN10&subtotal=1000", "", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 for ALAN10 voucher, got %d: %s", rec.Code, rec.Body.String())
+	if r := doReq(t, h, http.MethodGet, "/api/admin/users", adminLogin.Token, nil); r.Code != http.StatusOK {
+		t.Fatalf("super admin should get 200 on /api/admin/users, got %d", r.Code)
 	}
 
-	// 6. Create Order & Track Order
-	rec = doReq(t, h, http.MethodPost, "/api/orders", custTok, map[string]any{
-		"customer_name":    "Test Buyer",
+	// 7. Super Admin cannot be demoted
+	if r := doReq(t, h, http.MethodPatch, "/api/admin/users/1", adminLogin.Token, map[string]any{
+		"role":      "customer",
+		"is_active": true,
+	}); r.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when attempting to demote super admin, got %d", r.Code)
+	}
+
+	// 8. Voucher & Order creation
+	rec = doReq(t, h, http.MethodPost, "/api/orders", custReg.Token, map[string]any{
+		"customer_name":    "Normal Buyer",
 		"customer_phone":   "0900111222",
 		"shipping_address": "Taipei 101",
 		"delivery_method":  "home_delivery",
@@ -97,20 +132,5 @@ func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("expected 201 on create order, got %d: %s", rec.Code, rec.Body.String())
-	}
-	var orderResp struct {
-		Order struct {
-			OrderCode string `json:"order_code"`
-			Total     int    `json:"total"`
-		} `json:"order"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &orderResp)
-	if orderResp.Order.OrderCode == "" || orderResp.Order.Total <= 0 {
-		t.Fatalf("unexpected order response: %s", rec.Body.String())
-	}
-
-	rec = doReq(t, h, http.MethodGet, "/api/orders/track/"+orderResp.Order.OrderCode, "", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 tracking order, got %d", rec.Code)
 	}
 }

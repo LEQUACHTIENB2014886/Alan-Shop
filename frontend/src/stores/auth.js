@@ -50,6 +50,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function loginWithGoogle(credential) {
+    loading.value = true
+    try {
+      const data = await api.googleLogin(credential)
+      setSession(data.token, data.user)
+      return data.user
+    } finally {
+      loading.value = false
+    }
+  }
+
   async function register(payload) {
     loading.value = true
     try {
@@ -77,6 +88,7 @@ export const useAuthStore = defineStore('auth', () => {
     isStaff,
     canAccessAdmin,
     login,
+    loginWithGoogle,
     register,
     logout,
     fetchMe,
