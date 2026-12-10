@@ -97,5 +97,6 @@ export const api = {
     request(`/api/admin/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify(payload) }),
   adminDeleteOrder: (id) => request(`/api/admin/orders/${id}`, { method: 'DELETE' }),
   adminListUsers: () => request('/api/admin/users'),
+  adminCreateOrGrantUser: (payload) => request('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) }),
   adminUpdateUser: (id, payload) => request(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 }

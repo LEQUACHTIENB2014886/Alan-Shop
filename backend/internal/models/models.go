@@ -17,6 +17,7 @@ type User struct {
 	Address       string    `json:"address"`
 	AvatarURL     string    `json:"avatar_url"`
 	Role          string    `json:"role"`
+	IsSuperAdmin  bool      `json:"is_super_admin"`
 	EmailVerified bool      `json:"email_verified"`
 	IsActive      bool      `json:"is_active"`
 	CreatedAt     time.Time `json:"created_at"`

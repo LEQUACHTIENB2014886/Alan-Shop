@@ -90,8 +90,9 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 			admin.PATCH("/orders/:id/status", orderH.UpdateStatus)
 			admin.DELETE("/orders/:id", middleware.RequireRoles(models.RoleAdmin), orderH.Delete)
 
-			// User & Role Management (Admin ONLY)
+			// User & Role Management (Admin ONLY; granting/modifying Admin is Super Admin ONLY)
 			admin.GET("/users", middleware.RequireRoles(models.RoleAdmin), adminH.ListUsers)
+			admin.POST("/users", middleware.RequireRoles(models.RoleAdmin), adminH.CreateOrGrantUser)
 			admin.PATCH("/users/:id", middleware.RequireRoles(models.RoleAdmin), adminH.UpdateUser)
 		}
 	}

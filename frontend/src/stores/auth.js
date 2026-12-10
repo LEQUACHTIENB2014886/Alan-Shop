@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const initialized = ref(false)
 
   const isAuthenticated = computed(() => !!token.value && !!user.value)
+  const isSuperAdmin = computed(() => !!user.value?.is_super_admin)
   const isAdmin = computed(() => user.value?.role === 'admin')
   const isStaff = computed(() => user.value?.role === 'staff')
   const canAccessAdmin = computed(() => ['admin', 'staff'].includes(user.value?.role))
@@ -133,6 +134,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading,
     initialized,
     isAuthenticated,
+    isSuperAdmin,
     isAdmin,
     isStaff,
     canAccessAdmin,

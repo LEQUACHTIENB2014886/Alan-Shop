@@ -69,7 +69,15 @@ func generateRefreshToken() (string, error) {
 
 // issueSession creates a 30-day persistent session in Neon DB, sets an HttpOnly cookie,
 // and returns the JWT access token + raw refresh token.
+func (h *AuthHandler) decorateUser(u *models.User) *models.User {
+	if u != nil {
+		u.IsSuperAdmin = h.cfg.IsSuperAdminEmail(u.Email)
+	}
+	return u
+}
+
 func (h *AuthHandler) issueSession(c *gin.Context, user *models.User) (accessToken string, refreshToken string, err error) {
+	h.decorateUser(user)
 	accessToken, err = middleware.GenerateToken(h.cfg.JWTSecret, user.ID, user.Email, user.Role)
 	if err != nil {
 		return "", "", err
@@ -544,7 +552,7 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"token": accessToken,
-		"user":  user,
+		"user":  h.decorateUser(user),
 	})
 }
 
@@ -572,7 +580,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"user": user})
+	c.JSON(http.StatusOK, gin.H{"user": h.decorateUser(user)})
 }
 
 type updateProfileReq struct {

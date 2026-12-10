@@ -124,6 +124,31 @@ func TestEmailOTPLoginAndRBAC(t *testing.T) {
 		t.Fatalf("expected 403 when demoting super admin, got %d", r.Code)
 	}
 
+	// 5b. Super Admin grants Admin role to a new Gmail account, then verify that second Admin CANNOT demote Super Admin or grant Admin to others
+	addAdminRec := doReq(t, h, http.MethodPost, "/api/admin/users", adminTok, map[string]any{
+		"email":     "subadmin@gmail.com",
+		"full_name": "Sub Admin",
+		"role":      "admin",
+		"password":  "SubAdmin@123",
+	})
+	if addAdminRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 when super admin creates sub-admin, got %d: %s", addAdminRec.Code, addAdminRec.Body.String())
+	}
+	subLogin := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{
+		"email":    "subadmin@gmail.com",
+		"password": "SubAdmin@123",
+	})
+	var subOut struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(subLogin.Body.Bytes(), &subOut)
+	if r := doReq(t, h, http.MethodPost, "/api/admin/users", subOut.Token, map[string]any{
+		"email": "thirdadmin@gmail.com",
+		"role":  "admin",
+	}); r.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when non-super-admin tries to grant admin role, got %d", r.Code)
+	}
+
 	// 6. Persistent 30-day Session test: Register -> Refresh -> Logout -> Revoked Refresh fails
 	regRec := doReq(t, h, http.MethodPost, "/api/auth/register", "", map[string]string{
 		"email":     "persistent@gmail.com",
