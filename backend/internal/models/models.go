@@ -32,6 +32,16 @@ type Image struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type EmailOTP struct {
+	ID        int       `json:"id"`
+	Email     string    `json:"email"`
+	CodeHash  string    `json:"-"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Used      bool      `json:"used"`
+	Attempts  int       `json:"attempts"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Product struct {
 	ID          int       `json:"id"`
 	Category    string    `json:"category"`

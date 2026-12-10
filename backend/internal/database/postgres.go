@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS images (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS email_otps (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    code_hash VARCHAR(64) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used BOOLEAN NOT NULL DEFAULT FALSE,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS products (
     id SERIAL PRIMARY KEY,
     category VARCHAR(100) NOT NULL,
@@ -246,6 +256,42 @@ func (s *PostgresStore) GetImageByID(ctx context.Context, id int) (*models.Image
 		return nil, ErrNotFound
 	}
 	return img, err
+}
+
+// --- Email OTPs ---
+
+func (s *PostgresStore) CreateEmailOTP(ctx context.Context, otp *models.EmailOTP) error {
+	email := strings.ToLower(strings.TrimSpace(otp.Email))
+	// Invalidate previous unused OTPs for this email
+	_, _ = s.pool.Exec(ctx, `UPDATE email_otps SET used = TRUE WHERE LOWER(email) = $1 AND used = FALSE`, email)
+	return s.pool.QueryRow(ctx,
+		`INSERT INTO email_otps (email, code_hash, expires_at, used, attempts)
+		 VALUES ($1,$2,$3,FALSE,0) RETURNING id, created_at`,
+		email, otp.CodeHash, otp.ExpiresAt,
+	).Scan(&otp.ID, &otp.CreatedAt)
+}
+
+func (s *PostgresStore) GetLatestEmailOTP(ctx context.Context, email string) (*models.EmailOTP, error) {
+	otp := &models.EmailOTP{}
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, email, code_hash, expires_at, used, attempts, created_at
+		 FROM email_otps WHERE LOWER(email) = LOWER($1) AND used = FALSE
+		 ORDER BY created_at DESC LIMIT 1`, strings.TrimSpace(email),
+	).Scan(&otp.ID, &otp.Email, &otp.CodeHash, &otp.ExpiresAt, &otp.Used, &otp.Attempts, &otp.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return otp, err
+}
+
+func (s *PostgresStore) IncrementOTPAttempts(ctx context.Context, id int) error {
+	_, err := s.pool.Exec(ctx, `UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1`, id)
+	return err
+}
+
+func (s *PostgresStore) MarkOTPUsed(ctx context.Context, id int) error {
+	_, err := s.pool.Exec(ctx, `UPDATE email_otps SET used = TRUE WHERE id = $1`, id)
+	return err
 }
 
 // --- Users ---

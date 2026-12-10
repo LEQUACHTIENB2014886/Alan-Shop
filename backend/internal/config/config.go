@@ -13,8 +13,15 @@ type Config struct {
 	JWTSecret      string
 	AllowedOrigins string
 	Env            string
-	GoogleClientID string
 	AdminEmails    []string
+
+	// Email delivery (Gmail SMTP or Resend API)
+	ResendAPIKey string
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUser     string
+	SMTPPass     string
+	SMTPFrom     string
 }
 
 func Load() *Config {
@@ -61,14 +68,33 @@ func Load() *Config {
 		dbURL = strings.TrimSpace(os.Getenv("NEON_DATABASE_URL"))
 	}
 
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	if smtpHost == "" {
+		smtpHost = "smtp.gmail.com"
+	}
+	smtpPort := strings.TrimSpace(os.Getenv("SMTP_PORT"))
+	if smtpPort == "" {
+		smtpPort = "587"
+	}
+	smtpUser := strings.TrimSpace(os.Getenv("SMTP_USER"))
+	smtpFrom := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	if smtpFrom == "" {
+		smtpFrom = smtpUser
+	}
+
 	return &Config{
 		Port:           port,
 		DatabaseURL:    dbURL,
 		JWTSecret:      jwtSecret,
 		AllowedOrigins: origins,
 		Env:            env,
-		GoogleClientID: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
 		AdminEmails:    adminEmails,
+		ResendAPIKey:   strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
+		SMTPHost:       smtpHost,
+		SMTPPort:       smtpPort,
+		SMTPUser:       smtpUser,
+		SMTPPass:       strings.TrimSpace(os.Getenv("SMTP_PASS")),
+		SMTPFrom:       smtpFrom,
 	}
 }
 

@@ -24,7 +24,7 @@ const router = createRouter({
     { path: '/checkout', name: 'checkout', component: CheckoutView },
     { path: '/track', name: 'track', component: TrackOrderView },
     { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
-    { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
+    { path: '/register', redirect: '/login' },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     {
       path: '/admin',

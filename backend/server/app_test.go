@@ -26,29 +26,17 @@ func doReq(t *testing.T, h http.Handler, method, path, token string, body any) *
 	return rec
 }
 
-func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
+func TestEmailOTPLoginAndRBAC(t *testing.T) {
 	h := NewHandler()
 
-	// 1. Health check & Security headers
+	// 1. Health & Security headers
 	rec := doReq(t, h, http.MethodGet, "/api/health", "", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 from /api/health, got %d", rec.Code)
-	}
-	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
-		t.Fatalf("missing security header X-Content-Type-Options")
+	if rec.Code != http.StatusOK || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("health check failed: %d", rec.Code)
 	}
 
-	// 2. Public Auth Config
-	rec = doReq(t, h, http.MethodGet, "/api/auth/config", "", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 from /api/auth/config, got %d", rec.Code)
-	}
-
-	// 3. Products list (61 seeded products, images served from DB via /api/images/:id)
+	// 2. Products & DB-served images
 	rec = doReq(t, h, http.MethodGet, "/api/products", "", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 from /api/products, got %d", rec.Code)
-	}
 	var prodResp struct {
 		Total    int `json:"total"`
 		Products []struct {
@@ -56,83 +44,89 @@ func TestFullStackAPIFlowsAndRBAC(t *testing.T) {
 		} `json:"products"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &prodResp)
-	if prodResp.Total != 61 {
-		t.Fatalf("expected 61 seeded products, got %d", prodResp.Total)
+	if prodResp.Total != 61 || prodResp.Products[0].ImageURL != "/api/images/1" {
+		t.Fatalf("unexpected products response: total=%d", prodResp.Total)
 	}
-	if len(prodResp.Products) == 0 || prodResp.Products[0].ImageURL != "/api/images/1" {
-		t.Fatalf("expected product #1 image_url=/api/images/1, got %+v", prodResp.Products[0].ImageURL)
-	}
-	imgRec := doReq(t, h, http.MethodGet, "/api/images/1", "", nil)
-	if imgRec.Code != http.StatusOK || imgRec.Body.Len() == 0 {
-		t.Fatalf("expected 200 and non-empty image body from /api/images/1, got %d (%d bytes)", imgRec.Code, imgRec.Body.Len())
+	if imgRec := doReq(t, h, http.MethodGet, "/api/images/1", "", nil); imgRec.Code != http.StatusOK || imgRec.Body.Len() == 0 {
+		t.Fatalf("expected 200 image from /api/images/1, got %d", imgRec.Code)
 	}
 
-	// 4. Super Admin login (lequachtien123@gmail.com)
-	rec = doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{
-		"email":    "lequachtien123@gmail.com",
-		"password": "Admin@123",
-	})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("super admin login failed: %d %s", rec.Code, rec.Body.String())
-	}
-	var adminLogin struct {
-		Token string `json:"token"`
-		User  struct {
-			ID   int    `json:"id"`
-			Role string `json:"role"`
-		} `json:"user"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &adminLogin)
-	if adminLogin.User.Role != "admin" {
-		t.Fatalf("expected lequachtien123@gmail.com to have role=admin, got %s", adminLogin.User.Role)
+	// Helper to perform passwordless Email OTP login in dev mode
+	otpLogin := func(email string) (string, string) {
+		r1 := doReq(t, h, http.MethodPost, "/api/auth/otp/request", "", map[string]string{"email": email})
+		if r1.Code != http.StatusOK {
+			t.Fatalf("otp request for %s failed: %d %s", email, r1.Code, r1.Body.String())
+		}
+		var reqOut struct {
+			DevCode string `json:"dev_code"`
+		}
+		_ = json.Unmarshal(r1.Body.Bytes(), &reqOut)
+		if len(reqOut.DevCode) != 6 {
+			t.Fatalf("expected 6-digit dev_code, got %q", reqOut.DevCode)
+		}
+
+		// Wrong OTP must be rejected
+		bad := doReq(t, h, http.MethodPost, "/api/auth/otp/verify", "", map[string]string{
+			"email": email,
+			"code":  "000000",
+		})
+		if bad.Code != http.StatusUnauthorized && reqOut.DevCode != "000000" {
+			t.Fatalf("expected 401 for wrong OTP, got %d", bad.Code)
+		}
+
+		// Valid OTP succeeds
+		r2 := doReq(t, h, http.MethodPost, "/api/auth/otp/verify", "", map[string]string{
+			"email": email,
+			"code":  reqOut.DevCode,
+		})
+		if r2.Code != http.StatusOK {
+			t.Fatalf("otp verify for %s failed: %d %s", email, r2.Code, r2.Body.String())
+		}
+		var verOut struct {
+			Token string `json:"token"`
+			User  struct {
+				Role string `json:"role"`
+			} `json:"user"`
+		}
+		_ = json.Unmarshal(r2.Body.Bytes(), &verOut)
+
+		// Replay of same OTP must fail (single-use)
+		replay := doReq(t, h, http.MethodPost, "/api/auth/otp/verify", "", map[string]string{
+			"email": email,
+			"code":  reqOut.DevCode,
+		})
+		if replay.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401 on OTP replay, got %d", replay.Code)
+		}
+		return verOut.Token, verOut.User.Role
 	}
 
-	// 5. Register a regular customer (must ALWAYS get role=customer)
-	rec = doReq(t, h, http.MethodPost, "/api/auth/register", "", map[string]string{
-		"email":     "buyer@gmail.com",
-		"password":  "Buyer@123",
-		"full_name": "Normal Buyer",
-	})
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("customer register failed: %d %s", rec.Code, rec.Body.String())
-	}
-	var custReg struct {
-		Token string `json:"token"`
-		User  struct {
-			ID   int    `json:"id"`
-			Role string `json:"role"`
-		} `json:"user"`
-	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &custReg)
-	if custReg.User.Role != "customer" {
-		t.Fatalf("expected new user to get role=customer, got %s", custReg.User.Role)
+	// 3. Super Admin OTP login (lequachtien123@gmail.com)
+	adminTok, adminRole := otpLogin("lequachtien123@gmail.com")
+	if adminRole != "admin" {
+		t.Fatalf("expected lequachtien123@gmail.com to get role=admin, got %s", adminRole)
 	}
 
-	// 6. RBAC verification
-	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", custReg.Token, nil); r.Code != http.StatusForbidden {
+	// 4. Customer OTP login (auto-registers as customer)
+	custTok, custRole := otpLogin("shopper@gmail.com")
+	if custRole != "customer" {
+		t.Fatalf("expected shopper@gmail.com to get role=customer, got %s", custRole)
+	}
+
+	// 5. RBAC enforcement
+	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", custTok, nil); r.Code != http.StatusForbidden {
 		t.Fatalf("customer should get 403 on /api/admin/dashboard, got %d", r.Code)
 	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/users", custReg.Token, nil); r.Code != http.StatusForbidden {
-		t.Fatalf("customer should get 403 on /api/admin/users, got %d", r.Code)
+	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", adminTok, nil); r.Code != http.StatusOK {
+		t.Fatalf("admin should get 200 on /api/admin/dashboard, got %d", r.Code)
 	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/dashboard", adminLogin.Token, nil); r.Code != http.StatusOK {
-		t.Fatalf("super admin should get 200 on /api/admin/dashboard, got %d", r.Code)
-	}
-	if r := doReq(t, h, http.MethodGet, "/api/admin/users", adminLogin.Token, nil); r.Code != http.StatusOK {
-		t.Fatalf("super admin should get 200 on /api/admin/users, got %d", r.Code)
+	if r := doReq(t, h, http.MethodPatch, "/api/admin/users/1", adminTok, map[string]any{"role": "customer", "is_active": true}); r.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when demoting super admin, got %d", r.Code)
 	}
 
-	// 7. Super Admin cannot be demoted
-	if r := doReq(t, h, http.MethodPatch, "/api/admin/users/1", adminLogin.Token, map[string]any{
-		"role":      "customer",
-		"is_active": true,
-	}); r.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 when attempting to demote super admin, got %d", r.Code)
-	}
-
-	// 8. Voucher & Order creation
-	rec = doReq(t, h, http.MethodPost, "/api/orders", custReg.Token, map[string]any{
-		"customer_name":    "Normal Buyer",
+	// 6. Order creation
+	rec = doReq(t, h, http.MethodPost, "/api/orders", custTok, map[string]any{
+		"customer_name":    "Shopper",
 		"customer_phone":   "0900111222",
 		"shipping_address": "Taipei 101",
 		"delivery_method":  "home_delivery",

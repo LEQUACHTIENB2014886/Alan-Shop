@@ -29,14 +29,11 @@ export const api = {
   // Health
   health: () => request('/api/health'),
 
-  // Auth
-  authConfig: () => request('/api/auth/config'),
-  login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
-  googleLogin: (credential) => request('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
-  register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+  // Auth (Passwordless Email OTP)
+  requestOTP: (email) => request('/api/auth/otp/request', { method: 'POST', body: JSON.stringify({ email }) }),
+  verifyOTP: (payload) => request('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),
   me: () => request('/api/auth/me'),
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
-  changePassword: (payload) => request('/api/auth/password', { method: 'PUT', body: JSON.stringify(payload) }),
 
   // Products
   getProducts: (params = {}) => {

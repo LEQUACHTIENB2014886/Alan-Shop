@@ -18,12 +18,14 @@ type MemoryStore struct {
 	vouchers    []models.Voucher
 	orders      []models.Order
 	images      map[int]models.Image
+	otps        []models.EmailOTP
 	nextUserID  int
 	nextProdID  int
 	nextOrderID int
 	nextItemID  int
 	nextVouchID int
 	nextImageID int
+	nextOTPID   int
 }
 
 func NewMemoryStore() *MemoryStore {
@@ -36,6 +38,7 @@ func NewMemoryStore() *MemoryStore {
 		nextItemID:  1,
 		nextVouchID: 1,
 		nextImageID: 1,
+		nextOTPID:   1,
 	}
 
 	for _, u := range DefaultSeedUsers() {
@@ -107,6 +110,64 @@ func (m *MemoryStore) GetImageByID(_ context.Context, id int) (*models.Image, er
 		return nil, ErrNotFound
 	}
 	return &img, nil
+}
+
+// --- Email OTPs ---
+
+func (m *MemoryStore) CreateEmailOTP(_ context.Context, otp *models.EmailOTP) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	email := strings.ToLower(strings.TrimSpace(otp.Email))
+	for i := range m.otps {
+		if m.otps[i].Email == email && !m.otps[i].Used {
+			m.otps[i].Used = true
+		}
+	}
+	otp.ID = m.nextOTPID
+	m.nextOTPID++
+	otp.Email = email
+	otp.Used = false
+	otp.Attempts = 0
+	otp.CreatedAt = time.Now()
+	m.otps = append(m.otps, *otp)
+	return nil
+}
+
+func (m *MemoryStore) GetLatestEmailOTP(_ context.Context, email string) (*models.EmailOTP, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	target := strings.ToLower(strings.TrimSpace(email))
+	for i := len(m.otps) - 1; i >= 0; i-- {
+		if m.otps[i].Email == target && !m.otps[i].Used {
+			cp := m.otps[i]
+			return &cp, nil
+		}
+	}
+	return nil, ErrNotFound
+}
+
+func (m *MemoryStore) IncrementOTPAttempts(_ context.Context, id int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.otps {
+		if m.otps[i].ID == id {
+			m.otps[i].Attempts++
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (m *MemoryStore) MarkOTPUsed(_ context.Context, id int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.otps {
+		if m.otps[i].ID == id {
+			m.otps[i].Used = true
+			return nil
+		}
+	}
+	return ErrNotFound
 }
 
 // --- Users ---

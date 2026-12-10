@@ -39,32 +39,19 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(email, password) {
+  async function requestOTP(email) {
     loading.value = true
     try {
-      const data = await api.login({ email, password })
-      setSession(data.token, data.user)
-      return data.user
+      return await api.requestOTP(email)
     } finally {
       loading.value = false
     }
   }
 
-  async function loginWithGoogle(credential) {
+  async function verifyOTP(email, code, fullName = '') {
     loading.value = true
     try {
-      const data = await api.googleLogin(credential)
-      setSession(data.token, data.user)
-      return data.user
-    } finally {
-      loading.value = false
-    }
-  }
-
-  async function register(payload) {
-    loading.value = true
-    try {
-      const data = await api.register(payload)
+      const data = await api.verifyOTP({ email, code, full_name: fullName })
       setSession(data.token, data.user)
       return data.user
     } finally {
@@ -87,9 +74,8 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isStaff,
     canAccessAdmin,
-    login,
-    loginWithGoogle,
-    register,
+    requestOTP,
+    verifyOTP,
     logout,
     fetchMe,
     updateProfile,

@@ -45,6 +45,12 @@ type Store interface {
 	CreateImage(ctx context.Context, img *models.Image) error
 	GetImageByID(ctx context.Context, id int) (*models.Image, error)
 
+	// Email OTP Verification Codes (stored in Neon PostgreSQL)
+	CreateEmailOTP(ctx context.Context, otp *models.EmailOTP) error
+	GetLatestEmailOTP(ctx context.Context, email string) (*models.EmailOTP, error)
+	IncrementOTPAttempts(ctx context.Context, id int) error
+	MarkOTPUsed(ctx context.Context, id int) error
+
 	// Users
 	CreateUser(ctx context.Context, u *models.User) error
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)

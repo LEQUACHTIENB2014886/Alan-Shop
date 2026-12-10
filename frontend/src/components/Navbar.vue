@@ -198,20 +198,12 @@ function handleLogout() {
             </div>
           </template>
           <template v-else>
-            <div class="flex items-center gap-1.5">
-              <RouterLink
-                to="/login"
-                class="px-3 py-2 rounded-xl text-sm font-medium text-stone-700 dark:text-stone-300 hover:bg-cream-200 dark:hover:bg-stone-800 transition"
-              >
-                {{ ui.t('login') }}
-              </RouterLink>
-              <RouterLink
-                to="/register"
-                class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:opacity-90 transition"
-              >
-                {{ ui.t('register') }}
-              </RouterLink>
-            </div>
+            <RouterLink
+              to="/login"
+              class="px-4 py-2 rounded-xl text-sm font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:opacity-90 transition"
+            >
+              {{ ui.t('login') }}
+            </RouterLink>
           </template>
         </div>
 
@@ -255,20 +247,13 @@ function handleLogout() {
         </button>
       </template>
       <template v-else>
-        <div class="grid grid-cols-2 gap-2 pt-2">
+        <div class="pt-2">
           <RouterLink
             to="/login"
             @click="mobileOpen = false"
-            class="text-center py-2.5 rounded-xl border border-cream-300 dark:border-stone-700 font-semibold text-sm"
+            class="block text-center py-2.5 rounded-xl bg-brand-600 text-white font-semibold text-sm"
           >
             {{ ui.t('login') }}
-          </RouterLink>
-          <RouterLink
-            to="/register"
-            @click="mobileOpen = false"
-            class="text-center py-2.5 rounded-xl bg-brand-600 text-white font-semibold text-sm"
-          >
-            {{ ui.t('register') }}
           </RouterLink>
         </div>
       </template>
