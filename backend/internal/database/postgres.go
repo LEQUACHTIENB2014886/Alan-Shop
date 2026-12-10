@@ -174,56 +174,86 @@ func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
 		}
 	}
 
-	// Seed products + embed images directly into Neon PostgreSQL images table
-	var productCount int
-	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM products").Scan(&productCount); err != nil {
-		return err
+	// Idempotent fast batch-seeding: ensures all 61 seed products & their 52 images exist in Neon PostgreSQL
+	existingKeys := map[string]bool{}
+	if rows, err := s.pool.Query(ctx, `SELECT name, COALESCE(spec,'') FROM products`); err == nil {
+		for rows.Next() {
+			var n, sp string
+			if rows.Scan(&n, &sp) == nil {
+				existingKeys[n+"||"+sp] = true
+			}
+		}
+		rows.Close()
 	}
-	if productCount == 0 {
-		for _, p := range LoadSeedProducts() {
-			imgURL := ""
+
+	var missing []models.Product
+	for _, p := range LoadSeedProducts() {
+		if !existingKeys[p.Name+"||"+p.Spec] {
+			missing = append(missing, p)
+		}
+	}
+
+	if len(missing) > 0 {
+		// Step 1: Batch insert all missing product images in 1 round-trip
+		imgBatch := &pgx.Batch{}
+		imgIndexes := []int{}
+		for idx, p := range missing {
 			if fname, mime, raw, ok := ReadSeedImage(p.ImageURL); ok {
-				img := &models.Image{
-					Filename:  fname,
-					MimeType:  mime,
-					Data:      raw,
-					SizeBytes: len(raw),
-				}
-				if err := s.CreateImage(ctx, img); err == nil {
-					imgURL = fmt.Sprintf("/api/images/%d", img.ID)
+				imgBatch.Queue(
+					`INSERT INTO images (filename, mime_type, data, size_bytes) VALUES ($1,$2,$3,$4) RETURNING id`,
+					fname, mime, raw, len(raw),
+				)
+				imgIndexes = append(imgIndexes, idx)
+			}
+		}
+		imgURLByIdx := map[int]string{}
+		if len(imgIndexes) > 0 {
+			br := s.pool.SendBatch(ctx, imgBatch)
+			for _, idx := range imgIndexes {
+				var imgID int
+				if err := br.QueryRow().Scan(&imgID); err == nil {
+					imgURLByIdx[idx] = fmt.Sprintf("/api/images/%d", imgID)
 				}
 			}
-			_, err := s.pool.Exec(ctx,
+			_ = br.Close()
+		}
+
+		// Step 2: Batch insert all missing products in 1 round-trip
+		prodBatch := &pgx.Batch{}
+		for idx, p := range missing {
+			imgURL := imgURLByIdx[idx]
+			prodBatch.Queue(
 				`INSERT INTO products (category, emoji, name, spec, description, price, stock, image_url, is_active, is_featured, sold_count)
 				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 				p.Category, p.Emoji, p.Name, p.Spec, p.Description, p.Price, p.Stock, imgURL, p.IsActive, p.IsFeatured, p.SoldCount,
 			)
-			if err != nil {
-				return err
+		}
+		br := s.pool.SendBatch(ctx, prodBatch)
+		for range missing {
+			_, _ = br.Exec()
+		}
+		_ = br.Close()
+	}
+
+	// Upgrade any legacy /images/products/* rows if present
+	if rows, err := s.pool.Query(ctx, `SELECT id, image_url FROM products WHERE image_url LIKE '/images/products/%'`); err == nil {
+		type legacyRow struct {
+			id  int
+			url string
+		}
+		var toUpgrade []legacyRow
+		for rows.Next() {
+			var r legacyRow
+			if rows.Scan(&r.id, &r.url) == nil {
+				toUpgrade = append(toUpgrade, r)
 			}
 		}
-	} else {
-		// Upgrade any existing products that still reference static /images/products/* paths into Neon DB
-		rows, err := s.pool.Query(ctx, `SELECT id, image_url FROM products WHERE image_url LIKE '/images/products/%'`)
-		if err == nil {
-			type legacyRow struct {
-				id  int
-				url string
-			}
-			var toUpgrade []legacyRow
-			for rows.Next() {
-				var r legacyRow
-				if rows.Scan(&r.id, &r.url) == nil {
-					toUpgrade = append(toUpgrade, r)
-				}
-			}
-			rows.Close()
-			for _, r := range toUpgrade {
-				if fname, mime, raw, ok := ReadSeedImage(r.url); ok {
-					img := &models.Image{Filename: fname, MimeType: mime, Data: raw, SizeBytes: len(raw)}
-					if err := s.CreateImage(ctx, img); err == nil {
-						_, _ = s.pool.Exec(ctx, `UPDATE products SET image_url = $1 WHERE id = $2`, fmt.Sprintf("/api/images/%d", img.ID), r.id)
-					}
+		rows.Close()
+		for _, r := range toUpgrade {
+			if fname, mime, raw, ok := ReadSeedImage(r.url); ok {
+				img := &models.Image{Filename: fname, MimeType: mime, Data: raw, SizeBytes: len(raw)}
+				if err := s.CreateImage(ctx, img); err == nil {
+					_, _ = s.pool.Exec(ctx, `UPDATE products SET image_url = $1 WHERE id = $2`, fmt.Sprintf("/api/images/%d", img.ID), r.id)
 				}
 			}
 		}
