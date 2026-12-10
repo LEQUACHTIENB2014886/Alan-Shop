@@ -20,7 +20,7 @@ const googleBtnContainer = ref(null)
 const googleReady = ref(false)
 
 function finishLogin(user) {
-  ui.notify(`${ui.lang === 'vi' ? 'Chào mừng trở lại' : '歡迎回來'}, ${user.full_name}!`)
+  ui.notify(`${ui.t('welcomeBack')}, ${user.full_name}!`)
   const redirect = route.query.redirect || '/'
   router.push(redirect)
 }
@@ -92,7 +92,7 @@ onMounted(async () => {
           shape: 'pill',
           width: 340,
           text: 'signin_with',
-          locale: ui.lang === 'vi' ? 'vi' : 'zh_TW',
+          locale: ui.lang === 'zh' ? 'zh_TW' : ui.lang,
         })
         googleReady.value = true
       }
@@ -110,7 +110,7 @@ onMounted(async () => {
         </div>
         <h1 class="text-2xl font-extrabold">{{ ui.t('login') }}</h1>
         <p class="text-sm text-stone-500 mt-1">
-          {{ ui.lang === 'vi' ? 'Đăng nhập để mua sắm và theo dõi đơn hàng' : '登入會員輕鬆購物與追蹤訂單' }}
+          {{ ui.t('loginSub') }}
         </p>
       </div>
 
@@ -125,7 +125,7 @@ onMounted(async () => {
         <button
           v-if="!googleReady"
           type="button"
-          @click="error = ui.lang === 'vi' ? 'Vui lòng cấu hình GOOGLE_CLIENT_ID trong Vercel Environment Variables để kích hoạt nút đăng nhập nhanh bằng Gmail. Bạn vẫn có thể đăng nhập bằng Email & Mật khẩu bên dưới.' : '請於 Vercel 環境變數設定 GOOGLE_CLIENT_ID 以啟用 Google 一鍵登入，您仍可使用下方 Email 與密碼登入。'"
+          @click="error = ui.t('googleNotConfigured')"
           class="w-full py-2.5 px-4 rounded-xl border border-cream-300 dark:border-stone-700 bg-white dark:bg-stone-950 hover:bg-cream-50 dark:hover:bg-stone-800 font-semibold text-sm flex items-center justify-center gap-2.5 transition"
         >
           <svg class="w-5 h-5" viewBox="0 0 24 24">
@@ -134,7 +134,7 @@ onMounted(async () => {
             <path fill="#FBBC05" d="M5.48 14.14a7.17 7.17 0 0 1 0-4.28L1.28 6.6A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.2-3.26z"/>
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.76-2.92c-1.08.72-2.45 1.16-4.17 1.16-2.98 0-5.52-1.91-6.52-4.57l-4.2 3.26C3.25 21.31 7.31 24 12 24z"/>
           </svg>
-          <span>{{ ui.lang === 'vi' ? 'Tiếp tục với Google (Gmail)' : '使用 Google (Gmail) 帳號登入' }}</span>
+          <span>{{ ui.t('loginWithGoogle') }}</span>
         </button>
       </div>
 
@@ -145,7 +145,7 @@ onMounted(async () => {
         </div>
         <div class="relative flex justify-center text-xs">
           <span class="px-3 bg-white dark:bg-stone-900 text-stone-400 font-medium">
-            {{ ui.lang === 'vi' ? 'hoặc đăng nhập bằng Gmail / Email' : '或使用 Email 登入' }}
+            {{ ui.t('orLoginEmail') }}
           </span>
         </div>
       </div>
@@ -165,7 +165,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-stone-500 mb-1.5">{{ ui.lang === 'vi' ? 'Mật khẩu' : '密碼' }}</label>
+          <label class="block text-xs font-semibold text-stone-500 mb-1.5">{{ ui.t('password') }}</label>
           <div class="relative">
             <input
               v-model="password"
@@ -200,11 +200,11 @@ onMounted(async () => {
 
       <div class="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
         <ShieldCheck class="w-3.5 h-3.5 text-emerald-500" />
-        <span>{{ ui.lang === 'vi' ? 'Bảo mật mã hóa SSL & JWT' : 'SSL 與 JWT 加密安全連線' }}</span>
+        <span>{{ ui.t('sslBadge') }}</span>
       </div>
 
       <p class="text-center text-sm text-stone-500 mt-5 pt-4 border-t border-cream-200 dark:border-stone-800">
-        {{ ui.lang === 'vi' ? 'Chưa có tài khoản?' : '還沒有帳號？' }}
+        {{ ui.t('noAccount') }}
         <RouterLink to="/register" class="text-brand-600 font-bold hover:underline">{{ ui.t('register') }}</RouterLink>
       </p>
     </div>

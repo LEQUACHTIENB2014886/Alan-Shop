@@ -33,7 +33,7 @@ async function updateStatus(order, field, value) {
 }
 
 async function removeOrder(id) {
-  if (!confirm(ui.lang === 'vi' ? 'Xóa đơn hàng này?' : '確定刪除此訂單？')) return
+  if (!confirm(ui.t('confirmDeleteOrder'))) return
   try {
     await api.adminDeleteOrder(id)
     ui.notify('Order deleted')
@@ -73,7 +73,7 @@ onMounted(load)
 <template>
   <div class="space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-2xl font-extrabold">{{ ui.lang === 'vi' ? 'Quản lý đơn hàng' : '訂單管理' }} ({{ orders.length }})</h2>
+      <h2 class="text-2xl font-extrabold">{{ ui.t('adminOrders') }} ({{ orders.length }})</h2>
       <button
         @click="exportCSV"
         class="px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-stone-900 text-sm font-bold flex items-center gap-2"

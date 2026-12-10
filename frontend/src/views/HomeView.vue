@@ -102,22 +102,22 @@ onMounted(loadProducts)
           <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
             <Truck class="w-5 h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
-              <div class="font-bold">{{ ui.lang === 'vi' ? 'Giao hàng toàn quốc' : '全台宅配 / 超取' }}</div>
-              <div class="text-white/75 text-xs">{{ ui.lang === 'vi' ? 'Freeship từ NT$1,500' : '滿 NT$1,500 免運' }}</div>
+              <div class="font-bold">{{ ui.t('trustShippingTitle') }}</div>
+              <div class="text-white/75 text-xs">{{ ui.t('trustShippingSub') }}</div>
             </div>
           </div>
           <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
             <CreditCard class="w-5 h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
-              <div class="font-bold">{{ ui.lang === 'vi' ? 'Thanh toán linh hoạt' : '多元安全付款' }}</div>
-              <div class="text-white/75 text-xs">{{ ui.lang === 'vi' ? 'Chuyển khoản, COD, Ví' : '轉帳、貨到付款、電子支付' }}</div>
+              <div class="font-bold">{{ ui.t('trustPaymentTitle') }}</div>
+              <div class="text-white/75 text-xs">{{ ui.t('trustPaymentSub') }}</div>
             </div>
           </div>
           <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
             <ShieldCheck class="w-5 h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
-              <div class="font-bold">{{ ui.lang === 'vi' ? '100% Hàng chính hãng' : '100% 正品嚴選' }}</div>
-              <div class="text-white/75 text-xs">{{ ui.lang === 'vi' ? 'Nhập trực tiếp Việt Nam' : '越南產地直接採購' }}</div>
+              <div class="font-bold">{{ ui.t('trustAuthTitle') }}</div>
+              <div class="text-white/75 text-xs">{{ ui.t('trustAuthSub') }}</div>
             </div>
           </div>
         </div>
@@ -188,7 +188,7 @@ onMounted(loadProducts)
         class="text-center py-16 bg-white dark:bg-stone-900 rounded-3xl border border-cream-200 dark:border-stone-800"
       >
         <div class="text-4xl mb-2">🔍</div>
-        <p class="font-semibold">{{ ui.lang === 'vi' ? 'Không tìm thấy sản phẩm phù hợp' : '找不到符合條件的商品' }}</p>
+        <p class="font-semibold">{{ ui.t('noProductsFound') }}</p>
       </div>
 
       <!-- Products Grid -->
@@ -208,7 +208,7 @@ onMounted(loadProducts)
       class="sm:hidden fixed bottom-3 left-3 right-3 z-30 bg-stone-900/95 dark:bg-white/95 text-white dark:text-stone-900 rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between backdrop-blur-md"
     >
       <div>
-        <div class="text-xs opacity-75">{{ cart.totalCount }} {{ ui.lang === 'vi' ? 'sản phẩm' : '件商品' }}</div>
+        <div class="text-xs opacity-75">{{ cart.totalCount }} {{ ui.t('itemsUnit') }}</div>
         <div class="font-extrabold text-base">NT${{ cart.subtotal.toLocaleString() }}</div>
       </div>
       <RouterLink

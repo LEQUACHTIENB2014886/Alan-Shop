@@ -39,7 +39,7 @@ function stepIndex(status) {
         <h1 class="text-2xl font-extrabold">{{ ui.t('trackOrder') }}</h1>
       </div>
       <p class="text-sm text-stone-500 mb-6">
-        {{ ui.lang === 'vi' ? 'Nhập mã đơn hàng (VD: VN261210-1001) để kiểm tra trạng thái giao hàng.' : '請輸入訂單編號（例如 VN261210-1001）查詢配送進度。' }}
+        {{ ui.t('trackDesc') }}
       </p>
 
       <form @submit.prevent="search" class="flex gap-2">
@@ -55,7 +55,7 @@ function stepIndex(status) {
           class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-2 transition"
         >
           <Search class="w-4 h-4" />
-          <span>{{ ui.lang === 'vi' ? 'Tra cứu' : '查詢' }}</span>
+          <span>{{ ui.t('trackButton') }}</span>
         </button>
       </form>
 

@@ -23,8 +23,8 @@ onMounted(async () => {
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-2xl font-extrabold">{{ ui.lang === 'vi' ? 'Tổng quan kinh doanh' : '營運數據總覽' }}</h2>
-        <p class="text-sm text-stone-500">{{ ui.lang === 'vi' ? 'Theo dõi doanh thu, đơn hàng và sản phẩm theo thời gian thực' : '即時追蹤營收、訂單與熱銷商品' }}</p>
+        <h2 class="text-2xl font-extrabold">{{ ui.t('dashboardTitle') }}</h2>
+        <p class="text-sm text-stone-500">{{ ui.t('dashboardSub') }}</p>
       </div>
       <div
         v-if="stats"
@@ -49,35 +49,35 @@ onMounted(async () => {
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-white dark:bg-stone-900 rounded-2xl p-5 border border-cream-300 dark:border-stone-800">
           <div class="flex items-center justify-between text-stone-500 text-xs font-semibold">
-            <span>{{ ui.lang === 'vi' ? 'Doanh thu' : '總營收' }}</span>
+            <span>{{ ui.t('kpiRevenue') }}</span>
             <DollarSign class="w-4 h-4 text-emerald-600" />
           </div>
           <div class="text-xl sm:text-2xl font-extrabold mt-2 text-brand-600">NT${{ stats.total_revenue.toLocaleString() }}</div>
         </div>
         <div class="bg-white dark:bg-stone-900 rounded-2xl p-5 border border-cream-300 dark:border-stone-800">
           <div class="flex items-center justify-between text-stone-500 text-xs font-semibold">
-            <span>{{ ui.lang === 'vi' ? 'Tổng đơn hàng' : '總訂單數' }}</span>
+            <span>{{ ui.t('kpiOrders') }}</span>
             <ShoppingBag class="w-4 h-4 text-brand-600" />
           </div>
           <div class="text-2xl font-extrabold mt-2">{{ stats.total_orders }}</div>
         </div>
         <div class="bg-white dark:bg-stone-900 rounded-2xl p-5 border border-cream-300 dark:border-stone-800">
           <div class="flex items-center justify-between text-stone-500 text-xs font-semibold">
-            <span>{{ ui.lang === 'vi' ? 'Chờ xử lý' : '待處理訂單' }}</span>
+            <span>{{ ui.t('kpiPending') }}</span>
             <Clock class="w-4 h-4 text-amber-500" />
           </div>
           <div class="text-2xl font-extrabold mt-2 text-amber-600">{{ stats.pending_orders }}</div>
         </div>
         <div class="bg-white dark:bg-stone-900 rounded-2xl p-5 border border-cream-300 dark:border-stone-800">
           <div class="flex items-center justify-between text-stone-500 text-xs font-semibold">
-            <span>{{ ui.lang === 'vi' ? 'Sản phẩm' : '商品總數' }}</span>
+            <span>{{ ui.t('kpiProducts') }}</span>
             <Package class="w-4 h-4 text-sky-600" />
           </div>
           <div class="text-2xl font-extrabold mt-2">{{ stats.total_products }}</div>
         </div>
         <div class="col-span-2 lg:col-span-1 bg-white dark:bg-stone-900 rounded-2xl p-5 border border-cream-300 dark:border-stone-800">
           <div class="flex items-center justify-between text-stone-500 text-xs font-semibold">
-            <span>{{ ui.lang === 'vi' ? 'Thành viên' : '會員數' }}</span>
+            <span>{{ ui.t('kpiUsers') }}</span>
             <Users class="w-4 h-4 text-violet-600" />
           </div>
           <div class="text-2xl font-extrabold mt-2">{{ stats.total_users }}</div>
@@ -88,9 +88,9 @@ onMounted(async () => {
       <div class="grid lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 bg-white dark:bg-stone-900 rounded-2xl border border-cream-300 dark:border-stone-800 p-5">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="font-bold">{{ ui.lang === 'vi' ? 'Đơn hàng gần đây' : '最新訂單' }}</h3>
+            <h3 class="font-bold">{{ ui.t('recentOrders') }}</h3>
             <RouterLink to="/admin/orders" class="text-xs font-bold text-brand-600 hover:underline">
-              {{ ui.lang === 'vi' ? 'Xem tất cả →' : '查看全部 →' }}
+              {{ ui.t('viewAll') }}
             </RouterLink>
           </div>
           <div class="overflow-x-auto">
@@ -120,7 +120,7 @@ onMounted(async () => {
         </div>
 
         <div class="lg:col-span-5 bg-white dark:bg-stone-900 rounded-2xl border border-cream-300 dark:border-stone-800 p-5">
-          <h3 class="font-bold mb-4">{{ ui.lang === 'vi' ? 'Sản phẩm bán chạy' : '熱銷商品排行' }}</h3>
+          <h3 class="font-bold mb-4">{{ ui.t('topProducts') }}</h3>
           <div class="space-y-3">
             <div v-for="p in stats.top_products" :key="p.id" class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl overflow-hidden bg-cream-100 dark:bg-stone-800 flex items-center justify-center shrink-0">

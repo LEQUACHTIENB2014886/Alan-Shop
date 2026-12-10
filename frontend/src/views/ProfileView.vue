@@ -23,7 +23,7 @@ const pwForm = ref({ current_password: '', new_password: '' })
 async function saveProfile() {
   try {
     await auth.updateProfile(profileForm.value)
-    ui.notify(ui.lang === 'vi' ? 'Đã cập nhật thông tin cá nhân' : '個人資料已更新')
+    ui.notify(ui.t('profileUpdated'))
   } catch (err) {
     ui.notify(err.message, 'error')
   }
@@ -33,7 +33,7 @@ async function changePw() {
   try {
     await api.changePassword(pwForm.value)
     pwForm.value = { current_password: '', new_password: '' }
-    ui.notify(ui.lang === 'vi' ? 'Đổi mật khẩu thành công' : '密碼已更新')
+    ui.notify(ui.t('passwordUpdated'))
   } catch (err) {
     ui.notify(err.message, 'error')
   }
@@ -78,7 +78,7 @@ onMounted(async () => {
         :class="tab === 'orders' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-stone-900 border-cream-300 dark:border-stone-800'"
       >
         <Package class="w-4 h-4" />
-        {{ ui.lang === 'vi' ? 'Đơn hàng của tôi' : '我的訂單' }} ({{ orders.length }})
+        {{ ui.t('myOrders') }} ({{ orders.length }})
       </button>
       <button
         @click="tab = 'profile'"
@@ -86,7 +86,7 @@ onMounted(async () => {
         :class="tab === 'profile' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-stone-900 border-cream-300 dark:border-stone-800'"
       >
         <User class="w-4 h-4" />
-        {{ ui.lang === 'vi' ? 'Thông tin cá nhân' : '個人資料' }}
+        {{ ui.t('personalInfo') }}
       </button>
       <button
         @click="tab = 'security'"
@@ -94,7 +94,7 @@ onMounted(async () => {
         :class="tab === 'security' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-stone-900 border-cream-300 dark:border-stone-800'"
       >
         <KeyRound class="w-4 h-4" />
-        {{ ui.lang === 'vi' ? 'Đổi mật khẩu' : '變更密碼' }}
+        {{ ui.t('changePassword') }}
       </button>
     </div>
 
@@ -102,7 +102,7 @@ onMounted(async () => {
     <div v-if="tab === 'orders'" class="space-y-4">
       <div v-if="loadingOrders" class="text-center py-10 text-stone-500">Loading...</div>
       <div v-else-if="orders.length === 0" class="bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-10 text-center text-stone-500">
-        {{ ui.lang === 'vi' ? 'Bạn chưa có đơn hàng nào.' : '您目前還沒有訂單紀錄。' }}
+        {{ ui.t('noOrdersYet') }}
       </div>
       <div
         v-for="o in orders"
@@ -151,7 +151,7 @@ onMounted(async () => {
         <input v-model="profileForm.address" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
       </div>
       <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-2">
-        <Save class="w-4 h-4" /> {{ ui.lang === 'vi' ? 'Lưu thay đổi' : '儲存變更' }}
+        <Save class="w-4 h-4" /> {{ ui.t('saveChanges') }}
       </button>
     </form>
 
@@ -162,15 +162,15 @@ onMounted(async () => {
       class="max-w-lg bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-6 space-y-4"
     >
       <div>
-        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.lang === 'vi' ? 'Mật khẩu hiện tại' : '目前密碼' }}</label>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('currentPassword') }}</label>
         <input v-model="pwForm.current_password" type="password" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
       </div>
       <div>
-        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.lang === 'vi' ? 'Mật khẩu mới' : '新密碼' }}</label>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('newPassword') }}</label>
         <input v-model="pwForm.new_password" type="password" minlength="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
       </div>
       <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">
-        {{ ui.lang === 'vi' ? 'Cập nhật mật khẩu' : '更新密碼' }}
+        {{ ui.t('updatePassword') }}
       </button>
     </form>
   </div>

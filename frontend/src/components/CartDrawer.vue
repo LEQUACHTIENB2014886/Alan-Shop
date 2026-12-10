@@ -55,12 +55,10 @@ function goCheckout() {
         <div class="flex items-center gap-2 text-xs font-medium mb-1.5">
           <Truck class="w-4 h-4 text-brand-600 shrink-0" />
           <span v-if="freeShipRemaining > 0">
-            {{ ui.lang === 'vi'
-              ? `Mua thêm NT$${freeShipRemaining.toLocaleString()} để được miễn phí vận chuyển!`
-              : `再買 NT$${freeShipRemaining.toLocaleString()} 即享全館免運費！` }}
+            {{ ui.t('freeShipNeedMore', { amount: freeShipRemaining.toLocaleString() }) }}
           </span>
           <span v-else class="text-emerald-600 dark:text-emerald-400 font-semibold">
-            {{ ui.lang === 'vi' ? '🎉 Bạn đã đạt điều kiện Miễn phí vận chuyển!' : '🎉 已達免運門檻！' }}
+            {{ ui.t('freeShipUnlocked') }}
           </span>
         </div>
         <div class="w-full h-1.5 rounded-full bg-cream-300 dark:bg-stone-800 overflow-hidden">

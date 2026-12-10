@@ -77,9 +77,7 @@ function addAndClose() {
           <div class="mt-4 flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 class="w-4 h-4" />
             <span>
-              {{ ui.lang === 'vi'
-                ? `Còn ${product.stock} sản phẩm • Đã bán ${product.sold_count}`
-                : `庫存 ${product.stock} 件 • 已售出 ${product.sold_count}` }}
+              {{ ui.t('stockInfo', { stock: product.stock, sold: product.sold_count }) }}
             </span>
           </div>
 

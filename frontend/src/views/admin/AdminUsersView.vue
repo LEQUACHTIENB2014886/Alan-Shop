@@ -39,12 +39,10 @@ onMounted(load)
 <template>
   <div class="space-y-5">
     <div>
-      <h2 class="text-2xl font-extrabold">{{ ui.lang === 'vi' ? 'Quản lý tài khoản & Phân quyền (RBAC)' : '帳號與權限管理 (RBAC)' }}</h2>
+      <h2 class="text-2xl font-extrabold">{{ ui.t('usersRbacTitle') }}</h2>
       <p class="text-sm text-stone-500 mt-1 flex items-center gap-1.5">
         <ShieldAlert class="w-4 h-4 text-amber-600" />
-        {{ ui.lang === 'vi'
-          ? 'Chỉ Admin mới có quyền thay đổi vai trò (Customer / Staff / Admin) và khóa/mở tài khoản.'
-          : '僅系統管理員 (Admin) 可變更角色權限與停用/啟用帳號。' }}
+        {{ ui.t('usersRbacNote') }}
       </p>
     </div>
 

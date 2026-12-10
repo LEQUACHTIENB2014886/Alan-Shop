@@ -65,7 +65,7 @@ function logout() {
           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
         >
           <LayoutDashboard class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Tổng quan' : '數據總覽' }}
+          {{ ui.t('adminOverview') }}
         </RouterLink>
         <RouterLink
           to="/admin/orders"
@@ -74,7 +74,7 @@ function logout() {
           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
         >
           <ShoppingCart class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Quản lý đơn hàng' : '訂單管理' }}
+          {{ ui.t('adminOrders') }}
         </RouterLink>
         <RouterLink
           to="/admin/products"
@@ -83,7 +83,7 @@ function logout() {
           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
         >
           <Package class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Quản lý sản phẩm' : '商品管理' }}
+          {{ ui.t('adminProducts') }}
         </RouterLink>
         <RouterLink
           v-if="auth.isAdmin"
@@ -93,7 +93,7 @@ function logout() {
           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
         >
           <Users class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Tài khoản & Phân quyền' : '帳號與權限管理' }}
+          {{ ui.t('adminUsers') }}
         </RouterLink>
       </nav>
 
@@ -103,7 +103,7 @@ function logout() {
           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 transition"
         >
           <Store class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Về trang bán hàng' : '返回前台商店' }}
+          {{ ui.t('backToStore') }}
         </RouterLink>
         <button
           @click="logout"
@@ -126,14 +126,26 @@ function logout() {
             <Menu class="w-5 h-5" />
           </button>
           <h1 class="font-bold text-base sm:text-lg truncate">
-            {{ ui.lang === 'vi' ? 'Hệ thống quản trị Alan Shop' : '艾倫代購後台管理系統' }}
+            {{ ui.t('adminSystemTitle') }}
           </h1>
         </div>
 
         <div class="flex items-center gap-2">
-          <button @click="ui.toggleLang" class="px-2.5 py-1.5 rounded-lg border border-cream-300 dark:border-stone-700 text-xs font-bold flex items-center gap-1">
-            <Languages class="w-3.5 h-3.5" /> {{ ui.lang === 'vi' ? 'VI' : '繁中' }}
-          </button>
+          <div class="flex items-center rounded-lg border border-cream-300 dark:border-stone-700 p-0.5 bg-cream-50 dark:bg-stone-950">
+            <button
+              v-for="opt in [
+                { code: 'vi', label: 'VI' },
+                { code: 'en', label: 'EN' },
+                { code: 'zh', label: '繁中' },
+              ]"
+              :key="opt.code"
+              @click="ui.setLang(opt.code)"
+              class="px-2 py-1 rounded-md text-[11px] font-bold transition"
+              :class="ui.lang === opt.code ? 'bg-brand-600 text-white' : 'text-stone-600 dark:text-stone-400'"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
           <button @click="ui.toggleTheme" class="p-2 rounded-lg border border-cream-300 dark:border-stone-700">
             <Sun v-if="ui.dark" class="w-4 h-4 text-gold-400" />
             <Moon v-else class="w-4 h-4 text-stone-600" />

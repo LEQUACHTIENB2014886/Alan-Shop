@@ -44,7 +44,7 @@ async function applyVoucher(codeOverride) {
     const res = await api.validateVoucher(code, cart.subtotal, form.value.delivery_method)
     appliedVoucher.value = res.voucher
     discount.value = res.discount
-    ui.notify(ui.lang === 'vi' ? `Đã áp dụng mã ${res.voucher.code}!` : `已套用優惠碼 ${res.voucher.code}！`)
+    ui.notify(ui.t('voucherApplied', { code: res.voucher.code }))
   } catch (err) {
     appliedVoucher.value = null
     discount.value = 0
@@ -55,7 +55,7 @@ async function applyVoucher(codeOverride) {
 async function submitOrder() {
   if (cart.items.length === 0) return
   if (!form.value.customer_name.trim() || !form.value.customer_phone.trim() || !form.value.shipping_address.trim()) {
-    ui.notify(ui.lang === 'vi' ? 'Vui lòng điền đủ Họ tên, SĐT và Địa chỉ' : '請填寫收件人姓名、電話與地址', 'error')
+    ui.notify(ui.t('fillRequiredShipping'), 'error')
     return
   }
 
@@ -87,7 +87,7 @@ function copyOrderSummary() {
     `Total: NT$${o.total.toLocaleString()}`,
   ].join('\n')
   navigator.clipboard?.writeText(lines)
-  ui.notify(ui.lang === 'vi' ? 'Đã sao chép thông tin đơn hàng!' : '已複製訂單明細！')
+  ui.notify(ui.t('orderCopied'))
 }
 
 onMounted(async () => {
@@ -111,7 +111,7 @@ onMounted(async () => {
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold">{{ ui.t('orderSuccess') }}</h1>
         <p class="text-stone-500 dark:text-stone-400 mt-1">
-          {{ ui.lang === 'vi' ? 'Mã đơn hàng của bạn' : '您的訂單編號' }}:
+          {{ ui.t('yourOrderCode') }}:
           <span class="font-mono font-bold text-brand-600 dark:text-brand-400">{{ completedOrder.order_code }}</span>
         </p>
       </div>
@@ -122,16 +122,16 @@ onMounted(async () => {
         class="mt-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm space-y-1.5"
       >
         <div class="font-bold text-amber-800 dark:text-amber-300">
-          🏦 {{ ui.lang === 'vi' ? 'Thông tin chuyển khoản ngân hàng' : '銀行轉帳資訊' }}
+          🏦 {{ ui.t('bankTransferInfo') }}
         </div>
         <div>Bank: <strong>CTBC Bank (822) / Vietcombank</strong></div>
         <div>Account: <strong class="font-mono">0822-1234-5678-9012</strong> (Alan Fang)</div>
         <div>
-          {{ ui.lang === 'vi' ? 'Nội dung chuyển khoản' : '轉帳備註' }}:
+          {{ ui.t('transferRef') }}:
           <strong class="font-mono text-brand-700 dark:text-brand-300">{{ completedOrder.order_code }}</strong>
         </div>
         <div>
-          {{ ui.lang === 'vi' ? 'Số tiền' : '轉帳金額' }}:
+          {{ ui.t('transferAmount') }}:
           <strong class="text-brand-700 dark:text-brand-300">NT${{ completedOrder.total.toLocaleString() }}</strong>
         </div>
       </div>
@@ -161,7 +161,7 @@ onMounted(async () => {
           class="flex-1 py-3 px-4 rounded-xl border border-cream-300 dark:border-stone-700 font-semibold flex items-center justify-center gap-2 hover:bg-cream-100 dark:hover:bg-stone-800 transition"
         >
           <Copy class="w-4 h-4" />
-          {{ ui.lang === 'vi' ? 'Sao chép đơn hàng' : '複製訂單內容' }}
+          {{ ui.t('copyOrder') }}
         </button>
         <RouterLink
           to="/"
@@ -317,7 +317,7 @@ onMounted(async () => {
 
         <!-- Right Order Summary -->
         <div class="lg:col-span-5 bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-5 sm:p-6 lg:sticky lg:top-24 space-y-5">
-          <h2 class="font-bold text-lg">{{ ui.lang === 'vi' ? 'Tóm tắt đơn hàng' : '訂單明細' }} ({{ cart.totalCount }})</h2>
+          <h2 class="font-bold text-lg">{{ ui.t('orderSummary') }} ({{ cart.totalCount }})</h2>
 
           <div class="max-h-64 overflow-y-auto space-y-3 pr-1">
             <div v-for="item in cart.items" :key="item.id" class="flex items-center gap-3 text-sm">

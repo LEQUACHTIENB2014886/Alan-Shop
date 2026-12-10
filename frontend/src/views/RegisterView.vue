@@ -22,7 +22,7 @@ async function handleSubmit() {
   error.value = ''
   try {
     await auth.register(form.value)
-    ui.notify(ui.lang === 'vi' ? 'Tạo tài khoản thành công!' : '帳號註冊成功！')
+    ui.notify(ui.t('registerSuccess'))
     router.push('/')
   } catch (err) {
     error.value = err.message
@@ -36,7 +36,7 @@ async function handleSubmit() {
       <div class="text-center mb-6">
         <h1 class="text-2xl font-extrabold">{{ ui.t('register') }}</h1>
         <p class="text-sm text-stone-500 mt-1">
-          {{ ui.lang === 'vi' ? 'Tạo tài khoản để theo dõi đơn hàng & nhận ưu đãi' : '註冊會員追蹤訂單並享專屬優惠' }}
+          {{ ui.t('registerSub') }}
         </p>
       </div>
 
@@ -76,7 +76,7 @@ async function handleSubmit() {
           />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.lang === 'vi' ? 'Mật khẩu (tối thiểu 6 ký tự)' : '密碼（至少 6 碼）' }} *</label>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('passwordMin') }} *</label>
           <input
             v-model="form.password"
             type="password"
@@ -99,7 +99,7 @@ async function handleSubmit() {
       </form>
 
       <p class="text-center text-sm text-stone-500 mt-5">
-        {{ ui.lang === 'vi' ? 'Đã có tài khoản?' : '已經有帳號？' }}
+        {{ ui.t('haveAccount') }}
         <RouterLink to="/login" class="text-brand-600 font-bold hover:underline">{{ ui.t('login') }}</RouterLink>
       </p>
     </div>

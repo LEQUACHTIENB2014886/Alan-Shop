@@ -29,7 +29,7 @@ function handleLogout() {
   auth.logout()
   userMenuOpen.value = false
   mobileOpen.value = false
-  ui.notify(ui.lang === 'vi' ? 'Đã đăng xuất thành công' : '已安全登出')
+  ui.notify(ui.t('logoutSuccess'))
   router.push('/')
 }
 </script>
@@ -65,7 +65,7 @@ function handleLogout() {
           class="px-3.5 py-2 rounded-lg text-sm font-medium text-stone-700 dark:text-stone-300 hover:bg-cream-200 dark:hover:bg-stone-800 transition"
           active-class="bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300"
         >
-          {{ ui.lang === 'vi' ? 'Cửa hàng' : '商品列表' }}
+          {{ ui.t('navShop') }}
         </RouterLink>
         <RouterLink
           to="/track"
@@ -87,15 +87,26 @@ function handleLogout() {
 
       <!-- Right Controls -->
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <!-- Language Toggle -->
-        <button
-          @click="ui.toggleLang"
-          class="px-2.5 py-2 rounded-lg text-xs font-semibold border border-cream-300 dark:border-stone-700 hover:bg-cream-200 dark:hover:bg-stone-800 transition flex items-center gap-1"
-          :title="ui.lang === 'vi' ? 'Switch to 繁體中文' : 'Chuyển sang Tiếng Việt'"
-        >
-          <Languages class="w-3.5 h-3.5" />
-          <span>{{ ui.lang === 'vi' ? 'VI' : '繁中' }}</span>
-        </button>
+        <!-- Language Switcher (VI / EN / 繁中) -->
+        <div class="flex items-center rounded-lg border border-cream-300 dark:border-stone-700 p-0.5 bg-cream-50 dark:bg-stone-900">
+          <button
+            v-for="opt in [
+              { code: 'vi', label: 'VI' },
+              { code: 'en', label: 'EN' },
+              { code: 'zh', label: '繁中' },
+            ]"
+            :key="opt.code"
+            @click="ui.setLang(opt.code)"
+            class="px-2 py-1 rounded-md text-[11px] font-bold transition"
+            :class="
+              ui.lang === opt.code
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+            "
+          >
+            {{ opt.label }}
+          </button>
+        </div>
 
         <!-- Theme Toggle -->
         <button
@@ -222,7 +233,7 @@ function handleLogout() {
       class="md:hidden border-t border-cream-200 dark:border-stone-800 bg-white dark:bg-stone-950 px-4 py-4 space-y-2"
     >
       <RouterLink to="/" @click="mobileOpen = false" class="block px-3 py-2.5 rounded-xl font-medium hover:bg-cream-100 dark:hover:bg-stone-900">
-        {{ ui.lang === 'vi' ? 'Cửa hàng' : '商品列表' }}
+        {{ ui.t('navShop') }}
       </RouterLink>
       <RouterLink to="/track" @click="mobileOpen = false" class="block px-3 py-2.5 rounded-xl font-medium hover:bg-cream-100 dark:hover:bg-stone-900">
         {{ ui.t('trackOrder') }}

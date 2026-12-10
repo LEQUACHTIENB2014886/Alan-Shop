@@ -2,8 +2,11 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { messages } from '@/i18n/messages'
 
+const SUPPORTED_LANGS = ['vi', 'en', 'zh']
+
 export const useUiStore = defineStore('ui', () => {
-  const lang = ref(localStorage.getItem('alan_lang') || 'vi')
+  const savedLang = localStorage.getItem('alan_lang')
+  const lang = ref(SUPPORTED_LANGS.includes(savedLang) ? savedLang : 'vi')
   const dark = ref(localStorage.getItem('alan_theme') === 'dark')
   const cartOpen = ref(false)
   const toasts = ref([])
@@ -20,17 +23,26 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   function setLang(l) {
+    if (!SUPPORTED_LANGS.includes(l)) return
     lang.value = l
     localStorage.setItem('alan_lang', l)
+    document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l
   }
 
   function toggleLang() {
-    setLang(lang.value === 'vi' ? 'zh' : 'vi')
+    const idx = SUPPORTED_LANGS.indexOf(lang.value)
+    setLang(SUPPORTED_LANGS[(idx + 1) % SUPPORTED_LANGS.length])
   }
 
-  const t = computed(() => (key) => {
+  const t = computed(() => (key, vars = null) => {
     const dict = messages[lang.value] || messages.vi
-    return dict[key] ?? key
+    let str = dict[key] ?? messages.vi[key] ?? key
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replaceAll(`{${k}}`, String(v))
+      }
+    }
+    return str
   })
 
   function notify(message, type = 'success') {
