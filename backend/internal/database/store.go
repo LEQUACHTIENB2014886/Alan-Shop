@@ -51,12 +51,20 @@ type Store interface {
 	IncrementOTPAttempts(ctx context.Context, id int) error
 	MarkOTPUsed(ctx context.Context, id int) error
 
+	// Persistent Sessions (stored in Neon PostgreSQL)
+	CreateSession(ctx context.Context, sess *models.UserSession) error
+	GetSessionByTokenHash(ctx context.Context, tokenHash string) (*models.UserSession, error)
+	TouchSession(ctx context.Context, id int) error
+	RevokeSession(ctx context.Context, tokenHash string) error
+	RevokeAllUserSessions(ctx context.Context, userID int) error
+
 	// Users
 	CreateUser(ctx context.Context, u *models.User) error
 	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
 	GetUserByID(ctx context.Context, id int) (*models.User, error)
 	UpdateUserProfile(ctx context.Context, id int, fullName, phone, address string) (*models.User, error)
 	UpdateUserAvatar(ctx context.Context, id int, avatarURL string) error
+	MarkUserEmailVerified(ctx context.Context, id int) error
 	UpdateUserPassword(ctx context.Context, id int, passwordHash string) error
 	ListUsers(ctx context.Context) ([]models.User, error)
 	UpdateUserAdmin(ctx context.Context, id int, role string, isActive bool) (*models.User, error)
@@ -127,9 +135,10 @@ func DefaultSeedUsers() []models.User {
 			FullName:     "Lê Quách Tiến",
 			Phone:        "",
 			Address:      "",
-			AvatarURL:    "",
-			Role:         models.RoleAdmin,
-			IsActive:     true,
+			AvatarURL:     "",
+			Role:          models.RoleAdmin,
+			EmailVerified: true,
+			IsActive:      true,
 		},
 	}
 }

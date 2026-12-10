@@ -124,7 +124,33 @@ func TestEmailOTPLoginAndRBAC(t *testing.T) {
 		t.Fatalf("expected 403 when demoting super admin, got %d", r.Code)
 	}
 
-	// 6. Order creation
+	// 6. Persistent 30-day Session test: Register -> Refresh -> Logout -> Revoked Refresh fails
+	regRec := doReq(t, h, http.MethodPost, "/api/auth/register", "", map[string]string{
+		"email":     "persistent@gmail.com",
+		"password":  "Secret@123",
+		"full_name": "Persistent User",
+	})
+	if regRec.Code != http.StatusCreated {
+		t.Fatalf("register failed: %d %s", regRec.Code, regRec.Body.String())
+	}
+	var regOut struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	_ = json.Unmarshal(regRec.Body.Bytes(), &regOut)
+	if regOut.RefreshToken == "" {
+		t.Fatalf("expected refresh_token on register")
+	}
+	refRec := doReq(t, h, http.MethodPost, "/api/auth/refresh", "", map[string]string{"refresh_token": regOut.RefreshToken})
+	if refRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on session refresh, got %d: %s", refRec.Code, refRec.Body.String())
+	}
+	_ = doReq(t, h, http.MethodPost, "/api/auth/logout", "", map[string]string{"refresh_token": regOut.RefreshToken})
+	refAfterLogout := doReq(t, h, http.MethodPost, "/api/auth/refresh", "", map[string]string{"refresh_token": regOut.RefreshToken})
+	if refAfterLogout.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on refresh after logout, got %d", refAfterLogout.Code)
+	}
+
+	// 7. Order creation
 	rec = doReq(t, h, http.MethodPost, "/api/orders", custTok, map[string]any{
 		"customer_name":    "Shopper",
 		"customer_phone":   "0900111222",

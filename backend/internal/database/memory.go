@@ -19,6 +19,7 @@ type MemoryStore struct {
 	orders      []models.Order
 	images      map[int]models.Image
 	otps        []models.EmailOTP
+	sessions    map[string]*models.UserSession
 	nextUserID  int
 	nextProdID  int
 	nextOrderID int
@@ -26,12 +27,14 @@ type MemoryStore struct {
 	nextVouchID int
 	nextImageID int
 	nextOTPID   int
+	nextSessID  int
 }
 
 func NewMemoryStore() *MemoryStore {
 	now := time.Now()
 	ms := &MemoryStore{
 		images:      map[int]models.Image{},
+		sessions:    map[string]*models.UserSession{},
 		nextUserID:  1,
 		nextProdID:  1,
 		nextOrderID: 1,
@@ -39,6 +42,7 @@ func NewMemoryStore() *MemoryStore {
 		nextVouchID: 1,
 		nextImageID: 1,
 		nextOTPID:   1,
+		nextSessID:  1,
 	}
 
 	for _, u := range DefaultSeedUsers() {
@@ -170,6 +174,64 @@ func (m *MemoryStore) MarkOTPUsed(_ context.Context, id int) error {
 	return ErrNotFound
 }
 
+// --- Persistent Sessions ---
+
+func (m *MemoryStore) CreateSession(_ context.Context, sess *models.UserSession) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	sess.ID = m.nextSessID
+	m.nextSessID++
+	sess.CreatedAt = now
+	sess.LastUsedAt = now
+	cp := *sess
+	m.sessions[sess.RefreshTokenHash] = &cp
+	return nil
+}
+
+func (m *MemoryStore) GetSessionByTokenHash(_ context.Context, tokenHash string) (*models.UserSession, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	sess, ok := m.sessions[tokenHash]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	cp := *sess
+	return &cp, nil
+}
+
+func (m *MemoryStore) TouchSession(_ context.Context, id int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, s := range m.sessions {
+		if s.ID == id {
+			s.LastUsedAt = time.Now()
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (m *MemoryStore) RevokeSession(_ context.Context, tokenHash string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.sessions[tokenHash]; ok {
+		s.Revoked = true
+	}
+	return nil
+}
+
+func (m *MemoryStore) RevokeAllUserSessions(_ context.Context, userID int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, s := range m.sessions {
+		if s.UserID == userID {
+			s.Revoked = true
+		}
+	}
+	return nil
+}
+
 // --- Users ---
 
 func (m *MemoryStore) CreateUser(_ context.Context, u *models.User) error {
@@ -238,6 +300,19 @@ func (m *MemoryStore) UpdateUserAvatar(_ context.Context, id int, avatarURL stri
 	for i := range m.users {
 		if m.users[i].ID == id {
 			m.users[i].AvatarURL = avatarURL
+			m.users[i].UpdatedAt = time.Now()
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (m *MemoryStore) MarkUserEmailVerified(_ context.Context, id int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.users {
+		if m.users[i].ID == id {
+			m.users[i].EmailVerified = true
 			m.users[i].UpdatedAt = time.Now()
 			return nil
 		}

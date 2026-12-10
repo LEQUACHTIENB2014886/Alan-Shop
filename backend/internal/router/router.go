@@ -42,13 +42,19 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 			})
 		})
 
-		// Auth (Passwordless Email OTP Verification)
+		// Auth (Email/Password + Auto-Register + Optional Email OTP + 30-Day Persistent Sessions)
 		auth := api.Group("/auth")
 		{
+			auth.GET("/config", authH.PublicConfig)
+			auth.POST("/register", authLimiter, authH.Register)
+			auth.POST("/login", authLimiter, authH.Login)
 			auth.POST("/otp/request", authLimiter, authH.RequestOTP)
 			auth.POST("/otp/verify", authLimiter, authH.VerifyOTP)
+			auth.POST("/refresh", authH.Refresh)
+			auth.POST("/logout", authH.Logout)
 			auth.GET("/me", authRequired, authH.Me)
 			auth.PUT("/profile", authRequired, authH.UpdateProfile)
+			auth.PUT("/password", authRequired, authH.ChangePassword)
 		}
 
 		// Public Images (served from Neon PostgreSQL)

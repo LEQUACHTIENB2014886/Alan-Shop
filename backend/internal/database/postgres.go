@@ -28,6 +28,19 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    refresh_token_hash VARCHAR(64) UNIQUE NOT NULL,
+    user_agent TEXT DEFAULT '',
+    ip_address VARCHAR(100) DEFAULT '',
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS images (
     id SERIAL PRIMARY KEY,
@@ -294,13 +307,50 @@ func (s *PostgresStore) MarkOTPUsed(ctx context.Context, id int) error {
 	return err
 }
 
+// --- Persistent Sessions ---
+
+func (s *PostgresStore) CreateSession(ctx context.Context, sess *models.UserSession) error {
+	return s.pool.QueryRow(ctx,
+		`INSERT INTO user_sessions (user_id, refresh_token_hash, user_agent, ip_address, expires_at, revoked)
+		 VALUES ($1,$2,$3,$4,$5,FALSE) RETURNING id, created_at, last_used_at`,
+		sess.UserID, sess.RefreshTokenHash, sess.UserAgent, sess.IPAddress, sess.ExpiresAt,
+	).Scan(&sess.ID, &sess.CreatedAt, &sess.LastUsedAt)
+}
+
+func (s *PostgresStore) GetSessionByTokenHash(ctx context.Context, tokenHash string) (*models.UserSession, error) {
+	sess := &models.UserSession{}
+	err := s.pool.QueryRow(ctx,
+		`SELECT id, user_id, refresh_token_hash, COALESCE(user_agent,''), COALESCE(ip_address,''), expires_at, revoked, created_at, last_used_at
+		 FROM user_sessions WHERE refresh_token_hash = $1`, tokenHash,
+	).Scan(&sess.ID, &sess.UserID, &sess.RefreshTokenHash, &sess.UserAgent, &sess.IPAddress, &sess.ExpiresAt, &sess.Revoked, &sess.CreatedAt, &sess.LastUsedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return sess, err
+}
+
+func (s *PostgresStore) TouchSession(ctx context.Context, id int) error {
+	_, err := s.pool.Exec(ctx, `UPDATE user_sessions SET last_used_at = NOW() WHERE id = $1`, id)
+	return err
+}
+
+func (s *PostgresStore) RevokeSession(ctx context.Context, tokenHash string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE user_sessions SET revoked = TRUE WHERE refresh_token_hash = $1`, tokenHash)
+	return err
+}
+
+func (s *PostgresStore) RevokeAllUserSessions(ctx context.Context, userID int) error {
+	_, err := s.pool.Exec(ctx, `UPDATE user_sessions SET revoked = TRUE WHERE user_id = $1`, userID)
+	return err
+}
+
 // --- Users ---
 
 func (s *PostgresStore) CreateUser(ctx context.Context, u *models.User) error {
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, is_active)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, created_at, updated_at`,
-		strings.ToLower(strings.TrimSpace(u.Email)), u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.IsActive,
+		`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, email_verified, is_active)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, created_at, updated_at`,
+		strings.ToLower(strings.TrimSpace(u.Email)), u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.EmailVerified, u.IsActive,
 	).Scan(&u.ID, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
@@ -314,9 +364,9 @@ func (s *PostgresStore) CreateUser(ctx context.Context, u *models.User) error {
 func (s *PostgresStore) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
 	u := &models.User{}
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
+		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, COALESCE(email_verified, FALSE), is_active, created_at, updated_at
 		 FROM users WHERE LOWER(email) = LOWER($1)`, strings.TrimSpace(email),
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.EmailVerified, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -326,9 +376,9 @@ func (s *PostgresStore) GetUserByEmail(ctx context.Context, email string) (*mode
 func (s *PostgresStore) GetUserByID(ctx context.Context, id int) (*models.User, error) {
 	u := &models.User{}
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
+		`SELECT id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, COALESCE(email_verified, FALSE), is_active, created_at, updated_at
 		 FROM users WHERE id = $1`, id,
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.EmailVerified, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -340,9 +390,9 @@ func (s *PostgresStore) UpdateUserProfile(ctx context.Context, id int, fullName,
 	err := s.pool.QueryRow(ctx,
 		`UPDATE users SET full_name=$1, phone=$2, address=$3, updated_at=NOW()
 		 WHERE id=$4
-		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at`,
+		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, COALESCE(email_verified, FALSE), is_active, created_at, updated_at`,
 		fullName, phone, address, id,
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.EmailVerified, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -351,6 +401,11 @@ func (s *PostgresStore) UpdateUserProfile(ctx context.Context, id int, fullName,
 
 func (s *PostgresStore) UpdateUserAvatar(ctx context.Context, id int, avatarURL string) error {
 	_, err := s.pool.Exec(ctx, `UPDATE users SET avatar_url=$1, updated_at=NOW() WHERE id=$2`, avatarURL, id)
+	return err
+}
+
+func (s *PostgresStore) MarkUserEmailVerified(ctx context.Context, id int) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET email_verified=TRUE, updated_at=NOW() WHERE id=$1`, id)
 	return err
 }
 
@@ -367,7 +422,7 @@ func (s *PostgresStore) UpdateUserPassword(ctx context.Context, id int, password
 
 func (s *PostgresStore) ListUsers(ctx context.Context) ([]models.User, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, email, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at
+		`SELECT id, email, full_name, phone, address, COALESCE(avatar_url,''), role, COALESCE(email_verified, FALSE), is_active, created_at, updated_at
 		 FROM users ORDER BY id ASC`,
 	)
 	if err != nil {
@@ -377,7 +432,7 @@ func (s *PostgresStore) ListUsers(ctx context.Context) ([]models.User, error) {
 	users := []models.User{}
 	for rows.Next() {
 		var u models.User
-		if err := rows.Scan(&u.ID, &u.Email, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.EmailVerified, &u.IsActive, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			return nil, err
 		}
 		users = append(users, u)
@@ -390,9 +445,9 @@ func (s *PostgresStore) UpdateUserAdmin(ctx context.Context, id int, role string
 	err := s.pool.QueryRow(ctx,
 		`UPDATE users SET role=$1, is_active=$2, updated_at=NOW()
 		 WHERE id=$3
-		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, is_active, created_at, updated_at`,
+		 RETURNING id, email, password_hash, full_name, phone, address, COALESCE(avatar_url,''), role, COALESCE(email_verified, FALSE), is_active, created_at, updated_at`,
 		role, isActive, id,
-	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Email, &u.PasswordHash, &u.FullName, &u.Phone, &u.Address, &u.AvatarURL, &u.Role, &u.EmailVerified, &u.IsActive, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

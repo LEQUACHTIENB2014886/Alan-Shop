@@ -12,9 +12,7 @@ const auth = useAuthStore()
 const isAdminRoute = computed(() => route.path.startsWith('/admin'))
 
 onMounted(() => {
-  if (auth.token) {
-    auth.fetchMe()
-  }
+  auth.initSession()
 })
 </script>
 

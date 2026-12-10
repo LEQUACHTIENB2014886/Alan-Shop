@@ -88,6 +88,14 @@ onMounted(async () => {
         <User class="w-4 h-4" />
         {{ ui.t('personalInfo') }}
       </button>
+      <button
+        @click="tab = 'security'"
+        class="px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 border transition shrink-0"
+        :class="tab === 'security' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-stone-900 border-cream-300 dark:border-stone-800'"
+      >
+        <KeyRound class="w-4 h-4" />
+        {{ ui.t('changePassword') }}
+      </button>
     </div>
 
     <!-- Orders Tab -->
@@ -126,7 +134,7 @@ onMounted(async () => {
 
     <!-- Profile Tab -->
     <form
-      v-else
+      v-else-if="tab === 'profile'"
       @submit.prevent="saveProfile"
       class="max-w-lg bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-6 space-y-4"
     >
@@ -144,6 +152,25 @@ onMounted(async () => {
       </div>
       <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold flex items-center gap-2">
         <Save class="w-4 h-4" /> {{ ui.t('saveChanges') }}
+      </button>
+    </form>
+
+    <!-- Security Tab -->
+    <form
+      v-else
+      @submit.prevent="changePw"
+      class="max-w-lg bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-6 space-y-4"
+    >
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('currentPassword') }}</label>
+        <input v-model="pwForm.current_password" type="password" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('newPassword') }}</label>
+        <input v-model="pwForm.new_password" type="password" minlength="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
+      </div>
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">
+        {{ ui.t('updatePassword') }}
       </button>
     </form>
   </div>

@@ -11,6 +11,7 @@ async function request(path, options = {}) {
   }
 
   const res = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
     ...options,
     headers,
   })
@@ -29,11 +30,25 @@ export const api = {
   // Health
   health: () => request('/api/health'),
 
-  // Auth (Passwordless Email OTP)
+  // Auth & Persistent Sessions
+  authConfig: () => request('/api/auth/config'),
+  login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   requestOTP: (email) => request('/api/auth/otp/request', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyOTP: (payload) => request('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),
+  refresh: (refreshToken = '') =>
+    request('/api/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+    }),
+  logout: (refreshToken = '') =>
+    request('/api/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+    }),
   me: () => request('/api/auth/me'),
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  changePassword: (payload) => request('/api/auth/password', { method: 'PUT', body: JSON.stringify(payload) }),
 
   // Products
   getProducts: (params = {}) => {
@@ -60,6 +75,7 @@ export const api = {
     formData.append('file', file)
     const res = await fetch(`${API_BASE}/api/admin/images`, {
       method: 'POST',
+      credentials: 'include',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     })
