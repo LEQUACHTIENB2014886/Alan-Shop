@@ -27,7 +27,13 @@ const form = ref({
   is_featured: false,
 })
 
-const categories = ['堅果', '果乾', '糖果巧克力', '咖啡', '球鞋服飾', '新品推薦']
+const categories = ref([])
+
+function catDisplayName(c) {
+  if (ui.lang === 'en') return c.name_en || c.name_vi
+  if (ui.lang === 'zh') return c.name_zh || c.name_vi
+  return c.name_vi
+}
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -39,8 +45,12 @@ const filtered = computed(() => {
 
 async function load() {
   try {
-    const res = await api.getProducts({ include_inactive: 'true' })
-    products.value = res.products || []
+    const [prodRes, catRes] = await Promise.all([
+      api.getProducts({ include_inactive: 'true' }),
+      api.getCategories({ include_inactive: 'true' }),
+    ])
+    products.value = prodRes.products || []
+    categories.value = catRes.categories || []
   } catch (err) {
     ui.notify(err.message, 'error')
   }
@@ -49,7 +59,7 @@ async function load() {
 function openCreate() {
   editingId.value = null
   form.value = {
-    category: '堅果',
+    category: categories.value[0]?.slug || '堅果',
     emoji: '🛍️',
     name: '',
     spec: '',
@@ -214,7 +224,7 @@ onMounted(load)
             <div>
               <label class="block text-xs font-semibold text-stone-500 mb-1">Category</label>
               <select v-model="form.category" class="w-full px-3 py-2 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700">
-                <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+                <option v-for="c in categories" :key="c.id" :value="c.slug">{{ c.emoji }} {{ catDisplayName(c) }}</option>
               </select>
             </div>
             <div>

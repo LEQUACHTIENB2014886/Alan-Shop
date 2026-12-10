@@ -23,6 +23,7 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
 
 	authH := handlers.NewAuthHandler(store, cfg)
+	catH := handlers.NewCategoryHandler(store)
 	prodH := handlers.NewProductHandler(store)
 	orderH := handlers.NewOrderHandler(store)
 	adminH := handlers.NewAdminHandler(store, cfg)
@@ -61,7 +62,8 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		// Public Images (served from Neon PostgreSQL)
 		api.GET("/images/:id", imgH.Serve)
 
-		// Public Products & Vouchers
+		// Public Categories, Products & Vouchers
+		api.GET("/categories", catH.List)
 		api.GET("/products", prodH.List)
 		api.GET("/products/:id", prodH.Get)
 		api.GET("/vouchers", orderH.ListVouchers)
@@ -78,6 +80,11 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		admin.Use(middleware.RequireRoles(models.RoleAdmin, models.RoleStaff))
 		{
 			admin.GET("/dashboard", adminH.Dashboard)
+
+			// Categories CRUD (Staff + Admin)
+			admin.POST("/categories", catH.Create)
+			admin.PUT("/categories/:id", catH.Update)
+			admin.DELETE("/categories/:id", middleware.RequireRoles(models.RoleAdmin), catH.Delete)
 
 			// Product CRUD & Image Upload to Neon (Staff + Admin)
 			admin.POST("/images", imgH.Upload)

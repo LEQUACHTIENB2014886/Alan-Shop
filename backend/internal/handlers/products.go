@@ -20,18 +20,40 @@ func NewProductHandler(store database.Store) *ProductHandler {
 
 func (h *ProductHandler) List(c *gin.Context) {
 	onlyActive := c.Query("include_inactive") != "true"
+	page, _ := strconv.Atoi(c.Query("page"))
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	if page < 1 {
+		page = 1
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
 	f := database.ProductFilter{
 		Category:   c.Query("category"),
 		Search:     c.Query("search"),
+		Sort:       c.Query("sort"),
 		OnlyActive: onlyActive,
 		Featured:   c.Query("featured") == "true",
+		Page:       page,
+		Limit:      limit,
 	}
-	products, err := h.store.ListProducts(c.Request.Context(), f)
+	products, total, err := h.store.ListProducts(c.Request.Context(), f)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load products"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"products": products, "total": len(products)})
+	hasMore := false
+	if limit > 0 {
+		hasMore = page*limit < total
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"products": products,
+		"total":    total,
+		"page":     page,
+		"limit":    limit,
+		"has_more": hasMore,
+	})
 }
 
 func (h *ProductHandler) Get(c *gin.Context) {

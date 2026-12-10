@@ -56,6 +56,19 @@ type EmailOTP struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type Category struct {
+	ID           int       `json:"id"`
+	Slug         string    `json:"slug"`
+	NameVI       string    `json:"name_vi"`
+	NameEN       string    `json:"name_en"`
+	NameZH       string    `json:"name_zh"`
+	Emoji        string    `json:"emoji"`
+	SortOrder    int       `json:"sort_order"`
+	IsActive     bool      `json:"is_active"`
+	ProductCount int       `json:"product_count"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 type Product struct {
 	ID          int       `json:"id"`
 	Category    string    `json:"category"`

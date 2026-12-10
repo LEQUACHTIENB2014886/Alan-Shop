@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   LayoutDashboard,
+  Tags,
   Package,
   ShoppingCart,
   Users,
@@ -75,6 +76,15 @@ function logout() {
         >
           <ShoppingCart class="w-4 h-4" />
           {{ ui.t('adminOrders') }}
+        </RouterLink>
+        <RouterLink
+          to="/admin/categories"
+          active-class="bg-brand-600 text-white"
+          @click="sidebarOpen = false"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-300 hover:bg-stone-800 hover:text-white transition"
+        >
+          <Tags class="w-4 h-4" />
+          {{ ui.lang === 'vi' ? 'Phân loại sản phẩm' : ui.lang === 'en' ? 'Categories' : '商品分類' }}
         </RouterLink>
         <RouterLink
           to="/admin/products"

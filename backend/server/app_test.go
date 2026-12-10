@@ -35,17 +35,22 @@ func TestEmailOTPLoginAndRBAC(t *testing.T) {
 		t.Fatalf("health check failed: %d", rec.Code)
 	}
 
-	// 2. Products & DB-served images
-	rec = doReq(t, h, http.MethodGet, "/api/products", "", nil)
+	// 2. Categories & Paginated Lazy-Load Products + DB-served images
+	catRec := doReq(t, h, http.MethodGet, "/api/categories", "", nil)
+	if catRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 from /api/categories, got %d", catRec.Code)
+	}
+	rec = doReq(t, h, http.MethodGet, "/api/products?page=1&limit=12", "", nil)
 	var prodResp struct {
-		Total    int `json:"total"`
+		Total    int  `json:"total"`
+		HasMore  bool `json:"has_more"`
 		Products []struct {
 			ImageURL string `json:"image_url"`
 		} `json:"products"`
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &prodResp)
-	if prodResp.Total != 61 || prodResp.Products[0].ImageURL != "/api/images/1" {
-		t.Fatalf("unexpected products response: total=%d", prodResp.Total)
+	if prodResp.Total != 61 || len(prodResp.Products) != 12 || !prodResp.HasMore || prodResp.Products[0].ImageURL != "/api/images/1" {
+		t.Fatalf("unexpected paginated products response: total=%d len=%d has_more=%v", prodResp.Total, len(prodResp.Products), prodResp.HasMore)
 	}
 	if imgRec := doReq(t, h, http.MethodGet, "/api/images/1", "", nil); imgRec.Code != http.StatusOK || imgRec.Body.Len() == 0 {
 		t.Fatalf("expected 200 image from /api/images/1, got %d", imgRec.Code)

@@ -51,6 +51,18 @@ CREATE TABLE IF NOT EXISTS email_otps (
 
 CREATE INDEX IF NOT EXISTS idx_email_otps_email ON email_otps(email);
 
+CREATE TABLE IF NOT EXISTS categories (
+    id SERIAL PRIMARY KEY,
+    slug VARCHAR(100) UNIQUE NOT NULL,
+    name_vi VARCHAR(150) NOT NULL,
+    name_en VARCHAR(150) NOT NULL DEFAULT '',
+    name_zh VARCHAR(150) NOT NULL DEFAULT '',
+    emoji VARCHAR(20) DEFAULT '🏷️',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS products (
     id SERIAL PRIMARY KEY,
     category VARCHAR(100) NOT NULL,

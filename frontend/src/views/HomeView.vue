@@ -1,67 +1,116 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { Search, SlidersHorizontal, Sparkles, ShieldCheck, Truck, CreditCard } from 'lucide-vue-next'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { Search, SlidersHorizontal, Sparkles, ShieldCheck, Truck, CreditCard, Loader2 } from 'lucide-vue-next'
 import { api } from '@/services/api'
 import { useUiStore } from '@/stores/ui'
 import { useCartStore } from '@/stores/cart'
-import { categoryLabels } from '@/i18n/messages'
 import ProductCard from '@/components/ProductCard.vue'
 import ProductModal from '@/components/ProductModal.vue'
 
 const ui = useUiStore()
 const cart = useCartStore()
 
+const PAGE_SIZE = 12
+const categories = ref([])
 const products = ref([])
+const totalProducts = ref(0)
+const page = ref(1)
+const hasMore = ref(false)
 const loading = ref(true)
+const loadingMore = ref(false)
+
 const selectedCategory = ref('all')
 const searchQuery = ref('')
 const sortBy = ref('default')
 const selectedProduct = ref(null)
 
-const categories = ['all', '堅果', '果乾', '糖果巧克力', '咖啡', '球鞋服飾', '新品推薦']
+const loadMoreSentinel = ref(null)
+let observer = null
+let searchDebounce = null
 
 function getCatLabel(cat) {
-  if (cat === 'all') return ui.t('allCategories')
-  return categoryLabels[cat]?.[ui.lang] || cat
+  if (ui.lang === 'en') return cat.name_en || cat.name_vi
+  if (ui.lang === 'zh') return cat.name_zh || cat.name_vi
+  return cat.name_vi
 }
 
-const filteredProducts = computed(() => {
-  let list = [...products.value]
-  if (selectedCategory.value !== 'all') {
-    list = list.filter((p) => p.category === selectedCategory.value)
-  }
-  const q = searchQuery.value.trim().toLowerCase()
-  if (q) {
-    list = list.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.spec || '').toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q)
-    )
-  }
-  if (sortBy.value === 'price_asc') {
-    list.sort((a, b) => (a.price || 999999) - (b.price || 999999))
-  } else if (sortBy.value === 'price_desc') {
-    list.sort((a, b) => b.price - a.price)
-  } else if (sortBy.value === 'popular') {
-    list.sort((a, b) => b.sold_count - a.sold_count)
-  }
-  return list
-})
-
-async function loadProducts() {
-  loading.value = true
+async function loadCategories() {
   try {
-    const data = await api.getProducts()
-    products.value = data.products || []
+    const res = await api.getCategories()
+    categories.value = res.categories || []
+  } catch {}
+}
+
+async function fetchProducts(reset = true) {
+  if (reset) {
+    loading.value = true
+    page.value = 1
+  } else {
+    if (loadingMore.value || !hasMore.value) return
+    loadingMore.value = true
+    page.value += 1
+  }
+
+  try {
+    const res = await api.getProducts({
+      category: selectedCategory.value === 'all' ? '' : selectedCategory.value,
+      search: searchQuery.value.trim(),
+      sort: sortBy.value === 'default' ? '' : sortBy.value,
+      page: page.value,
+      limit: PAGE_SIZE,
+    })
+    const batch = res.products || []
+    products.value = reset ? batch : [...products.value, ...batch]
+    totalProducts.value = res.total || 0
+    hasMore.value = !!res.has_more
   } catch (err) {
     ui.notify(err.message, 'error')
   } finally {
     loading.value = false
+    loadingMore.value = false
   }
 }
 
-onMounted(loadProducts)
+function selectCategory(slug) {
+  if (selectedCategory.value === slug) return
+  selectedCategory.value = slug
+  fetchProducts(true)
+}
+
+watch(sortBy, () => fetchProducts(true))
+watch(searchQuery, () => {
+  clearTimeout(searchDebounce)
+  searchDebounce = setTimeout(() => fetchProducts(true), 280)
+})
+
+function setupObserver() {
+  if (observer) observer.disconnect()
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries[0]?.isIntersecting && hasMore.value && !loading.value && !loadingMore.value) {
+        fetchProducts(false)
+      }
+    },
+    { rootMargin: '220px' }
+  )
+  if (loadMoreSentinel.value) {
+    observer.observe(loadMoreSentinel.value)
+  }
+}
+
+watch(loadMoreSentinel, (el) => {
+  if (el) setupObserver()
+})
+
+onMounted(async () => {
+  await Promise.all([loadCategories(), fetchProducts(true)])
+  setupObserver()
+})
+
+onUnmounted(() => {
+  clearTimeout(searchDebounce)
+  if (observer) observer.disconnect()
+})
 </script>
 
 <template>
@@ -134,11 +183,14 @@ onMounted(loadProducts)
             v-model="searchQuery"
             type="text"
             :placeholder="ui.t('searchPlaceholder')"
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
           />
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5">
+          <span v-if="!loading" class="text-xs text-stone-500 font-medium hidden sm:inline">
+            {{ products.length }} / {{ totalProducts }} {{ ui.t('itemsUnit') }}
+          </span>
           <SlidersHorizontal class="w-4 h-4 text-stone-500 shrink-0" />
           <select
             v-model="sortBy"
@@ -152,24 +204,43 @@ onMounted(loadProducts)
         </div>
       </div>
 
-      <!-- Category Pills -->
+      <!-- Dynamic Category Pills (from Neon DB) -->
       <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-6">
         <button
-          v-for="cat in categories"
-          :key="cat"
-          @click="selectedCategory = cat"
-          class="shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition"
+          @click="selectCategory('all')"
+          class="shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition-all"
           :class="
-            selectedCategory === cat
+            selectedCategory === 'all'
               ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
               : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
           "
         >
-          {{ getCatLabel(cat) }}
+          {{ ui.t('allCategories') }}
+        </button>
+
+        <button
+          v-for="cat in categories"
+          :key="cat.id"
+          @click="selectCategory(cat.slug)"
+          class="shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition-all flex items-center gap-1.5"
+          :class="
+            selectedCategory === cat.slug
+              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
+          "
+        >
+          <span>{{ cat.emoji }}</span>
+          <span>{{ getCatLabel(cat) }}</span>
+          <span
+            class="text-[11px] px-1.5 py-0.2 rounded-full"
+            :class="selectedCategory === cat.slug ? 'bg-white/20 text-white' : 'bg-cream-100 dark:bg-stone-800 text-stone-500'"
+          >
+            {{ cat.product_count }}
+          </span>
         </button>
       </div>
 
-      <!-- Loading Skeleton (Shimmer) -->
+      <!-- Initial Shimmer Skeleton -->
       <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
         <div
           v-for="n in 8"
@@ -188,21 +259,66 @@ onMounted(loadProducts)
 
       <!-- Empty state -->
       <div
-        v-else-if="filteredProducts.length === 0"
+        v-else-if="products.length === 0"
         class="text-center py-16 bg-white dark:bg-stone-900 rounded-3xl border border-cream-200 dark:border-stone-800"
       >
         <div class="text-4xl mb-2">🔍</div>
         <p class="font-semibold">{{ ui.t('noProductsFound') }}</p>
       </div>
 
-      <!-- Products Grid -->
-      <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
-        <ProductCard
-          v-for="prod in filteredProducts"
-          :key="prod.id"
-          :product="prod"
-          @select="selectedProduct = $event"
-        />
+      <!-- Products Grid + Lazy-Load Infinite Scroll -->
+      <div v-else>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
+          <ProductCard
+            v-for="prod in products"
+            :key="prod.id"
+            :product="prod"
+            @select="selectedProduct = $event"
+          />
+        </div>
+
+        <!-- Loading More Shimmer Row -->
+        <div v-if="loadingMore" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5 mt-5">
+          <div
+            v-for="n in 4"
+            :key="n"
+            class="rounded-2xl bg-white dark:bg-stone-900 border border-cream-200 dark:border-stone-800 p-3.5 space-y-3"
+          >
+            <div class="aspect-square rounded-xl shimmer"></div>
+            <div class="h-4 rounded-lg shimmer w-3/4"></div>
+            <div class="h-3 rounded-lg shimmer w-1/2"></div>
+          </div>
+        </div>
+
+        <!-- Infinite Scroll Sentinel + Manual Fallback Button -->
+        <div ref="loadMoreSentinel" class="mt-8 flex flex-col items-center justify-center gap-3">
+          <button
+            v-if="hasMore"
+            @click="fetchProducts(false)"
+            :disabled="loadingMore"
+            class="px-6 py-2.5 rounded-full bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-700 hover:border-brand-500 text-sm font-semibold flex items-center gap-2 shadow-xs transition"
+          >
+            <Loader2 v-if="loadingMore" class="w-4 h-4 animate-spin text-brand-600" />
+            <span>
+              {{
+                ui.lang === 'vi'
+                  ? `Tải thêm sản phẩm (${products.length}/${totalProducts})`
+                  : ui.lang === 'en'
+                  ? `Load more (${products.length}/${totalProducts})`
+                  : `載入更多商品 (${products.length}/${totalProducts})`
+              }}
+            </span>
+          </button>
+          <p v-else-if="totalProducts > PAGE_SIZE" class="text-xs text-stone-400">
+            {{
+              ui.lang === 'vi'
+                ? `Đã hiển thị tất cả ${totalProducts} sản phẩm`
+                : ui.lang === 'en'
+                ? `Showing all ${totalProducts} products`
+                : `已顯示全部 ${totalProducts} 件商品`
+            }}
+          </p>
+        </div>
       </div>
     </section>
 

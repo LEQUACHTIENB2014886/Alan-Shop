@@ -51,7 +51,13 @@ export const api = {
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
   changePassword: (payload) => request('/api/auth/password', { method: 'PUT', body: JSON.stringify(payload) }),
 
-  // Products
+  // Categories & Products
+  getCategories: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null)
+    ).toString()
+    return request(`/api/categories${qs ? `?${qs}` : ''}`)
+  },
   getProducts: (params = {}) => {
     const qs = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null)
@@ -84,6 +90,9 @@ export const api = {
     if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`)
     return data
   },
+  adminCreateCategory: (payload) => request('/api/admin/categories', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateCategory: (id, payload) => request(`/api/admin/categories/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  adminDeleteCategory: (id) => request(`/api/admin/categories/${id}`, { method: 'DELETE' }),
   adminCreateProduct: (payload) => request('/api/admin/products', { method: 'POST', body: JSON.stringify(payload) }),
   adminUpdateProduct: (id, payload) => request(`/api/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   adminDeleteProduct: (id) => request(`/api/admin/products/${id}`, { method: 'DELETE' }),

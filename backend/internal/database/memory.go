@@ -14,6 +14,7 @@ import (
 type MemoryStore struct {
 	mu          sync.RWMutex
 	users       []models.User
+	categories  []models.Category
 	products    []models.Product
 	vouchers    []models.Voucher
 	orders      []models.Order
@@ -21,6 +22,7 @@ type MemoryStore struct {
 	otps        []models.EmailOTP
 	sessions    map[string]*models.UserSession
 	nextUserID  int
+	nextCatID   int
 	nextProdID  int
 	nextOrderID int
 	nextItemID  int
@@ -36,6 +38,7 @@ func NewMemoryStore() *MemoryStore {
 		images:      map[int]models.Image{},
 		sessions:    map[string]*models.UserSession{},
 		nextUserID:  1,
+		nextCatID:   1,
 		nextProdID:  1,
 		nextOrderID: 1,
 		nextItemID:  1,
@@ -43,6 +46,13 @@ func NewMemoryStore() *MemoryStore {
 		nextImageID: 1,
 		nextOTPID:   1,
 		nextSessID:  1,
+	}
+
+	for _, cat := range DefaultSeedCategories() {
+		cat.ID = ms.nextCatID
+		ms.nextCatID++
+		cat.CreatedAt = now
+		ms.categories = append(ms.categories, cat)
 	}
 
 	for _, u := range DefaultSeedUsers() {
@@ -356,9 +366,84 @@ func (m *MemoryStore) UpdateUserAdmin(_ context.Context, id int, role string, is
 	return nil, ErrNotFound
 }
 
+// --- Categories ---
+
+func (m *MemoryStore) ListCategories(_ context.Context, onlyActive bool) ([]models.Category, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	counts := map[string]int{}
+	for _, p := range m.products {
+		if p.IsActive {
+			counts[p.Category]++
+		}
+	}
+	res := []models.Category{}
+	for _, c := range m.categories {
+		if onlyActive && !c.IsActive {
+			continue
+		}
+		cp := c
+		cp.ProductCount = counts[c.Slug]
+		res = append(res, cp)
+	}
+	sort.Slice(res, func(i, j int) bool {
+		if res[i].SortOrder != res[j].SortOrder {
+			return res[i].SortOrder < res[j].SortOrder
+		}
+		return res[i].ID < res[j].ID
+	})
+	return res, nil
+}
+
+func (m *MemoryStore) CreateCategory(_ context.Context, cat *models.Category) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	slug := strings.TrimSpace(cat.Slug)
+	for _, ex := range m.categories {
+		if ex.Slug == slug {
+			return ErrAlreadyExists
+		}
+	}
+	cat.ID = m.nextCatID
+	m.nextCatID++
+	cat.Slug = slug
+	cat.CreatedAt = time.Now()
+	m.categories = append(m.categories, *cat)
+	return nil
+}
+
+func (m *MemoryStore) UpdateCategory(_ context.Context, cat *models.Category) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.categories {
+		if m.categories[i].ID == cat.ID {
+			m.categories[i].NameVI = cat.NameVI
+			m.categories[i].NameEN = cat.NameEN
+			m.categories[i].NameZH = cat.NameZH
+			m.categories[i].Emoji = cat.Emoji
+			m.categories[i].SortOrder = cat.SortOrder
+			m.categories[i].IsActive = cat.IsActive
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (m *MemoryStore) DeleteCategory(_ context.Context, id int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.categories {
+		if m.categories[i].ID == id {
+			m.categories = append(m.categories[:i], m.categories[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
 // --- Products ---
 
-func (m *MemoryStore) ListProducts(_ context.Context, f ProductFilter) ([]models.Product, error) {
+func (m *MemoryStore) ListProducts(_ context.Context, f ProductFilter) ([]models.Product, int, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	res := []models.Product{}
@@ -380,7 +465,42 @@ func (m *MemoryStore) ListProducts(_ context.Context, f ProductFilter) ([]models
 		}
 		res = append(res, p)
 	}
-	return res, nil
+
+	switch f.Sort {
+	case "popular":
+		sort.Slice(res, func(i, j int) bool { return res[i].SoldCount > res[j].SoldCount })
+	case "price_asc":
+		sort.Slice(res, func(i, j int) bool {
+			pi, pj := res[i].Price, res[j].Price
+			if pi == 0 {
+				pi = 99999999
+			}
+			if pj == 0 {
+				pj = 99999999
+			}
+			return pi < pj
+		})
+	case "price_desc":
+		sort.Slice(res, func(i, j int) bool { return res[i].Price > res[j].Price })
+	}
+
+	total := len(res)
+	if f.Limit > 0 {
+		page := f.Page
+		if page < 1 {
+			page = 1
+		}
+		start := (page - 1) * f.Limit
+		if start >= total {
+			return []models.Product{}, total, nil
+		}
+		end := start + f.Limit
+		if end > total {
+			end = total
+		}
+		return res[start:end], total, nil
+	}
+	return res, total, nil
 }
 
 func (m *MemoryStore) GetProductByID(_ context.Context, id int) (*models.Product, error) {

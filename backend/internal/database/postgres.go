@@ -62,6 +62,18 @@ CREATE TABLE IF NOT EXISTS email_otps (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS categories (
+    id SERIAL PRIMARY KEY,
+    slug VARCHAR(100) UNIQUE NOT NULL,
+    name_vi VARCHAR(150) NOT NULL,
+    name_en VARCHAR(150) NOT NULL DEFAULT '',
+    name_zh VARCHAR(150) NOT NULL DEFAULT '',
+    emoji VARCHAR(20) DEFAULT '🏷️',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS products (
     id SERIAL PRIMARY KEY,
     category VARCHAR(100) NOT NULL,
@@ -183,6 +195,18 @@ func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
 		DELETE FROM products a USING products b
 		WHERE a.id > b.id AND a.name = b.name AND COALESCE(a.spec,'') = COALESCE(b.spec,'')
 	`)
+
+	// Ensure default categories exist
+	for _, cat := range DefaultSeedCategories() {
+		_, err := s.pool.Exec(ctx,
+			`INSERT INTO categories (slug, name_vi, name_en, name_zh, emoji, sort_order, is_active)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (slug) DO NOTHING`,
+			cat.Slug, cat.NameVI, cat.NameEN, cat.NameZH, cat.Emoji, cat.SortOrder, cat.IsActive,
+		)
+		if err != nil {
+			return err
+		}
+	}
 
 	// Ensure default Super Admin user exists
 	for _, u := range DefaultSeedUsers() {
@@ -506,45 +530,141 @@ func (s *PostgresStore) UpdateUserAdmin(ctx context.Context, id int, role string
 	return u, err
 }
 
+// --- Categories ---
+
+func (s *PostgresStore) ListCategories(ctx context.Context, onlyActive bool) ([]models.Category, error) {
+	q := `SELECT c.id, c.slug, c.name_vi, c.name_en, c.name_zh, COALESCE(c.emoji,'🏷️'), c.sort_order, c.is_active,
+	      (SELECT COUNT(*) FROM products p WHERE p.category = c.slug AND p.is_active = TRUE) AS product_count,
+	      c.created_at
+	      FROM categories c`
+	if onlyActive {
+		q += ` WHERE c.is_active = TRUE`
+	}
+	q += ` ORDER BY c.sort_order ASC, c.id ASC`
+
+	rows, err := s.pool.Query(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []models.Category{}
+	for rows.Next() {
+		var c models.Category
+		if err := rows.Scan(&c.ID, &c.Slug, &c.NameVI, &c.NameEN, &c.NameZH, &c.Emoji, &c.SortOrder, &c.IsActive, &c.ProductCount, &c.CreatedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, c)
+	}
+	return list, nil
+}
+
+func (s *PostgresStore) CreateCategory(ctx context.Context, cat *models.Category) error {
+	err := s.pool.QueryRow(ctx,
+		`INSERT INTO categories (slug, name_vi, name_en, name_zh, emoji, sort_order, is_active)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at`,
+		strings.TrimSpace(cat.Slug), strings.TrimSpace(cat.NameVI), strings.TrimSpace(cat.NameEN), strings.TrimSpace(cat.NameZH),
+		cat.Emoji, cat.SortOrder, cat.IsActive,
+	).Scan(&cat.ID, &cat.CreatedAt)
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
+			return ErrAlreadyExists
+		}
+		return err
+	}
+	return nil
+}
+
+func (s *PostgresStore) UpdateCategory(ctx context.Context, cat *models.Category) error {
+	ct, err := s.pool.Exec(ctx,
+		`UPDATE categories SET name_vi=$1, name_en=$2, name_zh=$3, emoji=$4, sort_order=$5, is_active=$6
+		 WHERE id=$7`,
+		strings.TrimSpace(cat.NameVI), strings.TrimSpace(cat.NameEN), strings.TrimSpace(cat.NameZH),
+		cat.Emoji, cat.SortOrder, cat.IsActive, cat.ID,
+	)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *PostgresStore) DeleteCategory(ctx context.Context, id int) error {
+	ct, err := s.pool.Exec(ctx, `DELETE FROM categories WHERE id=$1`, id)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // --- Products ---
 
-func (s *PostgresStore) ListProducts(ctx context.Context, f ProductFilter) ([]models.Product, error) {
-	query := `SELECT id, category, emoji, name, spec, description, price, stock, image_url, is_active, is_featured, sold_count, created_at, updated_at FROM products WHERE 1=1`
+func (s *PostgresStore) ListProducts(ctx context.Context, f ProductFilter) ([]models.Product, int, error) {
+	where := ` WHERE 1=1`
 	args := []any{}
 	idx := 1
 
 	if f.OnlyActive {
-		query += ` AND is_active = TRUE`
+		where += ` AND is_active = TRUE`
 	}
 	if f.Category != "" && f.Category != "all" {
-		query += fmt.Sprintf(` AND category = $%d`, idx)
+		where += fmt.Sprintf(` AND category = $%d`, idx)
 		args = append(args, f.Category)
 		idx++
 	}
 	if f.Featured {
-		query += ` AND is_featured = TRUE`
+		where += ` AND is_featured = TRUE`
 	}
 	if f.Search != "" {
-		query += fmt.Sprintf(` AND (LOWER(name) LIKE $%d OR LOWER(spec) LIKE $%d OR LOWER(category) LIKE $%d)`, idx, idx, idx)
+		where += fmt.Sprintf(` AND (LOWER(name) LIKE $%d OR LOWER(spec) LIKE $%d OR LOWER(category) LIKE $%d)`, idx, idx, idx)
 		args = append(args, "%"+strings.ToLower(f.Search)+"%")
 		idx++
 	}
-	query += ` ORDER BY id ASC`
+
+	var total int
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM products`+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	orderBy := ` ORDER BY id ASC`
+	switch f.Sort {
+	case "popular":
+		orderBy = ` ORDER BY sold_count DESC, id ASC`
+	case "price_asc":
+		orderBy = ` ORDER BY CASE WHEN price = 0 THEN 99999999 ELSE price END ASC, id ASC`
+	case "price_desc":
+		orderBy = ` ORDER BY price DESC, id ASC`
+	}
+
+	query := `SELECT id, category, emoji, name, spec, description, price, stock, image_url, is_active, is_featured, sold_count, created_at, updated_at FROM products` + where + orderBy
+	if f.Limit > 0 {
+		page := f.Page
+		if page < 1 {
+			page = 1
+		}
+		offset := (page - 1) * f.Limit
+		query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, idx, idx+1)
+		args = append(args, f.Limit, offset)
+	}
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	list := []models.Product{}
 	for rows.Next() {
 		var p models.Product
 		if err := rows.Scan(&p.ID, &p.Category, &p.Emoji, &p.Name, &p.Spec, &p.Description, &p.Price, &p.Stock, &p.ImageURL, &p.IsActive, &p.IsFeatured, &p.SoldCount, &p.CreatedAt, &p.UpdatedAt); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		list = append(list, p)
 	}
-	return list, nil
+	return list, total, nil
 }
 
 func (s *PostgresStore) GetProductByID(ctx context.Context, id int) (*models.Product, error) {

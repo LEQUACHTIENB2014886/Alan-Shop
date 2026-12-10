@@ -10,6 +10,7 @@ import TrackOrderView from '@/views/TrackOrderView.vue'
 
 import AdminLayout from '@/views/admin/AdminLayout.vue'
 import AdminDashboardView from '@/views/admin/AdminDashboardView.vue'
+import AdminCategoriesView from '@/views/admin/AdminCategoriesView.vue'
 import AdminProductsView from '@/views/admin/AdminProductsView.vue'
 import AdminOrdersView from '@/views/admin/AdminOrdersView.vue'
 import AdminUsersView from '@/views/admin/AdminUsersView.vue'
@@ -32,6 +33,7 @@ const router = createRouter({
       meta: { requiresAuth: true, roles: ['admin', 'staff'] },
       children: [
         { path: '', name: 'admin-dashboard', component: AdminDashboardView },
+        { path: 'categories', name: 'admin-categories', component: AdminCategoriesView },
         { path: 'products', name: 'admin-products', component: AdminProductsView },
         { path: 'orders', name: 'admin-orders', component: AdminOrdersView },
         {

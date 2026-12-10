@@ -26,8 +26,11 @@ var (
 type ProductFilter struct {
 	Category   string
 	Search     string
+	Sort       string // default | popular | price_asc | price_desc
 	OnlyActive bool
 	Featured   bool
+	Page       int
+	Limit      int
 }
 
 type OrderFilter struct {
@@ -69,8 +72,14 @@ type Store interface {
 	ListUsers(ctx context.Context) ([]models.User, error)
 	UpdateUserAdmin(ctx context.Context, id int, role string, isActive bool) (*models.User, error)
 
-	// Products
-	ListProducts(ctx context.Context, f ProductFilter) ([]models.Product, error)
+	// Categories
+	ListCategories(ctx context.Context, onlyActive bool) ([]models.Category, error)
+	CreateCategory(ctx context.Context, cat *models.Category) error
+	UpdateCategory(ctx context.Context, cat *models.Category) error
+	DeleteCategory(ctx context.Context, id int) error
+
+	// Products (supports SQL LIMIT/OFFSET lazy loading)
+	ListProducts(ctx context.Context, f ProductFilter) ([]models.Product, int, error)
 	GetProductByID(ctx context.Context, id int) (*models.Product, error)
 	CreateProduct(ctx context.Context, p *models.Product) error
 	UpdateProduct(ctx context.Context, p *models.Product) error
@@ -140,6 +149,17 @@ func DefaultSeedUsers() []models.User {
 			EmailVerified: true,
 			IsActive:      true,
 		},
+	}
+}
+
+func DefaultSeedCategories() []models.Category {
+	return []models.Category{
+		{Slug: "堅果", NameVI: "Các loại hạt", NameEN: "Nuts", NameZH: "堅果", Emoji: "🥜", SortOrder: 1, IsActive: true},
+		{Slug: "果乾", NameVI: "Trái cây sấy", NameEN: "Dried Fruits", NameZH: "果乾", Emoji: "🥭", SortOrder: 2, IsActive: true},
+		{Slug: "糖果巧克力", NameVI: "Kẹo & Sô-cô-la", NameEN: "Candy & Chocolate", NameZH: "糖果巧克力", Emoji: "🍫", SortOrder: 3, IsActive: true},
+		{Slug: "咖啡", NameVI: "Cà phê Việt Nam", NameEN: "Vietnamese Coffee", NameZH: "咖啡", Emoji: "☕", SortOrder: 4, IsActive: true},
+		{Slug: "球鞋服飾", NameVI: "Giày & Thời trang", NameEN: "Sneakers & Apparel", NameZH: "球鞋服飾", Emoji: "👟", SortOrder: 5, IsActive: true},
+		{Slug: "新品推薦", NameVI: "Hàng mới về", NameEN: "New Arrivals", NameZH: "新品推薦", Emoji: "✨", SortOrder: 6, IsActive: true},
 	}
 }
 
