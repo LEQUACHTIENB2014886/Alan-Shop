@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -100,6 +101,124 @@ func (h *AuthHandler) issueSession(c *gin.Context, user *models.User) (accessTok
 func (h *AuthHandler) PublicConfig(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"otp_email_enabled": h.mailer.IsConfigured(),
+		"google_client_id":  h.cfg.GoogleClientID,
+	})
+}
+
+type googleLoginReq struct {
+	Credential string `json:"credential" binding:"required"`
+}
+
+type googleTokenInfo struct {
+	Aud           string `json:"aud"`
+	Email         string `json:"email"`
+	EmailVerified string `json:"email_verified"`
+	Name          string `json:"name"`
+	Picture       string `json:"picture"`
+	Sub           string `json:"sub"`
+}
+
+// GoogleLogin verifies a Google Identity Services ID token, auto-creates/loads the user in Neon,
+// enforces Super Admin role for configured admin Gmail, and issues a 30-day persistent session.
+func (h *AuthHandler) GoogleLogin(c *gin.Context) {
+	if h.cfg.GoogleClientID == "" {
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error": "Đăng nhập Google chưa được kích hoạt (cần thêm GOOGLE_CLIENT_ID trên Vercel)",
+		})
+		return
+	}
+
+	var req googleLoginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing Google credential"})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	verifyURL := fmt.Sprintf("https://oauth2.googleapis.com/tokeninfo?id_token=%s", url.QueryEscape(req.Credential))
+	resp, err := client.Get(verifyURL)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Xác thực tài khoản Google thất bại"})
+		return
+	}
+	defer resp.Body.Close()
+
+	var info googleTokenInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid Google token response"})
+		return
+	}
+
+	if info.Aud != h.cfg.GoogleClientID || info.EmailVerified != "true" || info.Email == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Token Google không hợp lệ hoặc email chưa được xác minh"})
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(info.Email))
+	user, err := h.store.GetUserByEmail(c.Request.Context(), email)
+	if err != nil {
+		if !errors.Is(err, database.ErrNotFound) {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+			return
+		}
+		randBytes := make([]byte, 24)
+		_, _ = rand.Read(randBytes)
+		pwHash, _ := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(randBytes)), bcrypt.DefaultCost)
+
+		role := models.RoleCustomer
+		if h.cfg.IsSuperAdminEmail(email) {
+			role = models.RoleAdmin
+		}
+		fullName := strings.TrimSpace(info.Name)
+		if fullName == "" {
+			fullName = strings.Split(email, "@")[0]
+		}
+
+		user = &models.User{
+			Email:         email,
+			PasswordHash:  string(pwHash),
+			FullName:      fullName,
+			AvatarURL:     info.Picture,
+			Role:          role,
+			EmailVerified: true,
+			IsActive:      true,
+		}
+		if err := h.store.CreateUser(c.Request.Context(), user); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create Gmail user"})
+			return
+		}
+	} else {
+		if info.Picture != "" && user.AvatarURL != info.Picture {
+			_ = h.store.UpdateUserAvatar(c.Request.Context(), user.ID, info.Picture)
+			user.AvatarURL = info.Picture
+		}
+		if !user.EmailVerified {
+			_ = h.store.MarkUserEmailVerified(c.Request.Context(), user.ID)
+			user.EmailVerified = true
+		}
+	}
+
+	if !user.IsActive {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Tài khoản đã bị khóa"})
+		return
+	}
+
+	if h.cfg.IsSuperAdminEmail(user.Email) && user.Role != models.RoleAdmin {
+		if updated, err := h.store.UpdateUserAdmin(c.Request.Context(), user.ID, models.RoleAdmin, true); err == nil {
+			user = updated
+		}
+	}
+
+	token, refreshToken, err := h.issueSession(c, user)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create login session"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"token":         token,
+		"refresh_token": refreshToken,
+		"user":          user,
 	})
 }
 

@@ -33,6 +33,7 @@ export const api = {
   // Auth & Persistent Sessions
   authConfig: () => request('/api/auth/config'),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  googleLogin: (credential) => request('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   requestOTP: (email) => request('/api/auth/otp/request', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyOTP: (payload) => request('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),

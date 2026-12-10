@@ -13,6 +13,7 @@ type Config struct {
 	JWTSecret      string
 	AllowedOrigins string
 	Env            string
+	GoogleClientID string
 	AdminEmails    []string
 
 	// Email delivery (Gmail SMTP or Resend API)
@@ -88,6 +89,7 @@ func Load() *Config {
 		JWTSecret:      jwtSecret,
 		AllowedOrigins: origins,
 		Env:            env,
+		GoogleClientID: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
 		AdminEmails:    adminEmails,
 		ResendAPIKey:   strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
 		SMTPHost:       smtpHost,
