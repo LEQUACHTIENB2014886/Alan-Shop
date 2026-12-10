@@ -26,10 +26,11 @@ const otpCode = ref('')
 const cooldown = ref(0)
 let timer = null
 
-// Google (Gmail) OAuth
+// Google (Gmail) OAuth & Email OTP feature flags
 const googleClientId = ref(import.meta.env.VITE_GOOGLE_CLIENT_ID || '')
 const googleBtnContainer = ref(null)
 const googleReady = ref(false)
+const otpEnabled = ref(false)
 
 const error = ref('')
 const verifyingLink = ref(false)
@@ -137,12 +138,13 @@ onMounted(async () => {
     }
   }
 
-  // 2. Load Google Sign-In if GOOGLE_CLIENT_ID is configured
+  // 2. Load auth capabilities (Google Sign-In & Email OTP)
   try {
     const cfg = await api.authConfig()
     if (cfg.google_client_id) {
       googleClientId.value = cfg.google_client_id
     }
+    otpEnabled.value = !!cfg.otp_email_enabled
   } catch {}
 
   if (googleClientId.value) {
@@ -207,6 +209,7 @@ onUnmounted(() => clearInterval(timer))
           <div class="flex items-center justify-between mb-1.5">
             <label class="text-xs font-semibold text-stone-500">{{ ui.t('password') }}</label>
             <button
+              v-if="otpEnabled"
               type="button"
               @click="loginMethod = 'otp'; error = ''"
               class="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1"
@@ -357,11 +360,6 @@ onUnmounted(() => clearInterval(timer))
           <UserPlus class="w-4 h-4" />
           <span>{{ ui.t('register') }}</span>
         </RouterLink>
-
-        <div class="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-stone-400">
-          <ShieldCheck class="w-3.5 h-3.5 text-emerald-500" />
-          <span>{{ ui.t('sslBadge') }} • 30-day session</span>
-        </div>
       </div>
     </div>
   </div>

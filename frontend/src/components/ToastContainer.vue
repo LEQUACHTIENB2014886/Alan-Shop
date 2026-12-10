@@ -6,7 +6,11 @@ const ui = useUiStore()
 </script>
 
 <template>
-  <div class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
+  <TransitionGroup
+    name="toast"
+    tag="div"
+    class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+  >
     <div
       v-for="toast in ui.toasts"
       :key="toast.id"
@@ -21,5 +25,5 @@ const ui = useUiStore()
       <CheckCircle2 v-else class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
       <span>{{ toast.message }}</span>
     </div>
-  </div>
+  </TransitionGroup>
 </template>

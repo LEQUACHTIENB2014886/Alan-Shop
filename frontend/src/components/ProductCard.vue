@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { Plus, Minus, ShoppingCart, Flame } from 'lucide-vue-next'
 import { useCartStore } from '@/stores/cart'
 import { useUiStore } from '@/stores/ui'
@@ -12,6 +12,7 @@ const emit = defineEmits(['select'])
 
 const cart = useCartStore()
 const ui = useUiStore()
+const imgLoaded = ref(false)
 
 const qty = computed(() => cart.getQty(props.product.id))
 const catName = computed(() => categoryLabels[props.product.category]?.[ui.lang] || props.product.category)
@@ -24,41 +25,45 @@ function handleAdd() {
 
 <template>
   <article
-    class="group bg-white dark:bg-stone-900 rounded-2xl border border-cream-300/80 dark:border-stone-800 overflow-hidden hover:shadow-xl hover:border-brand-300 dark:hover:border-brand-700/60 transition-all duration-200 flex flex-col"
+    class="group bg-white dark:bg-stone-900 rounded-2xl border border-cream-300/70 dark:border-stone-800 overflow-hidden hover:shadow-xl hover:shadow-stone-900/5 dark:hover:shadow-black/30 hover:-translate-y-1 hover:border-brand-300/80 dark:hover:border-brand-700/60 transition-all duration-300 flex flex-col"
   >
-    <!-- Image area -->
+    <!-- Image area with smooth shimmer fade-in -->
     <div
       @click="emit('select', product)"
-      class="relative aspect-square bg-gradient-to-br from-cream-100 to-cream-200 dark:from-stone-800 dark:to-stone-900 overflow-hidden cursor-pointer flex items-center justify-center"
+      class="relative aspect-square bg-cream-100 dark:bg-stone-800 overflow-hidden cursor-pointer flex items-center justify-center"
     >
-      <img
-        v-if="product.image_url"
-        :src="product.image_url"
-        :alt="product.name"
-        loading="lazy"
-        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-      />
+      <template v-if="product.image_url">
+        <div v-if="!imgLoaded" class="absolute inset-0 shimmer"></div>
+        <img
+          :src="product.image_url"
+          :alt="product.name"
+          loading="lazy"
+          @load="imgLoaded = true"
+          class="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
+          :class="imgLoaded ? 'opacity-100' : 'opacity-0'"
+        />
+      </template>
       <span v-else class="text-6xl group-hover:scale-110 transition-transform duration-300">
         {{ product.emoji || '🛍️' }}
       </span>
 
-      <!-- Badges -->
+      <!-- Subtle badges -->
       <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
         <span
           v-if="product.sold_count >= 25"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-600/95 text-white text-[11px] font-semibold shadow-sm"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-600/95 backdrop-blur-xs text-white text-[11px] font-semibold shadow-sm"
         >
           <Flame class="w-3 h-3" /> {{ ui.t('bestseller') }}
         </span>
         <span
           v-else-if="product.is_featured"
-          class="px-2 py-0.5 rounded-full bg-gold-400 text-stone-950 text-[11px] font-bold shadow-sm"
+          class="px-2 py-0.5 rounded-full bg-gold-400/95 text-stone-950 text-[11px] font-bold shadow-sm"
         >
           {{ ui.t('featured') }}
         </span>
       </div>
 
-      <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/55 backdrop-blur-xs text-white text-[10px] font-medium">
+      <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/50 backdrop-blur-xs text-white text-[10px] font-medium">
         {{ catName }}
       </span>
     </div>
@@ -67,7 +72,7 @@ function handleAdd() {
     <div class="p-3.5 sm:p-4 flex flex-col flex-1">
       <h3
         @click="emit('select', product)"
-        class="font-bold text-sm sm:text-base text-stone-900 dark:text-stone-100 line-clamp-2 cursor-pointer group-hover:text-brand-600 transition"
+        class="font-bold text-sm sm:text-base text-stone-900 dark:text-stone-100 line-clamp-2 cursor-pointer group-hover:text-brand-600 transition-colors"
       >
         {{ product.name }}
       </h3>
@@ -107,7 +112,7 @@ function handleAdd() {
           <button
             v-else
             @click="handleAdd"
-            class="p-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white shadow-sm hover:shadow transition flex items-center justify-center"
+            class="p-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-95 text-white shadow-sm hover:shadow transition-all flex items-center justify-center"
             :title="ui.t('addToCart')"
           >
             <ShoppingCart class="w-4 h-4" />

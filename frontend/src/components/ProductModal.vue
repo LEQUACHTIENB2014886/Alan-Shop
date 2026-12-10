@@ -29,7 +29,7 @@ function addAndClose() {
 </script>
 
 <template>
-  <Transition name="fade">
+  <Transition name="modal-pop">
     <div
       v-if="product"
       @click.self="emit('close')"

@@ -169,16 +169,20 @@ onMounted(loadProducts)
         </button>
       </div>
 
-      <!-- Loading Skeleton -->
-      <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+      <!-- Loading Skeleton (Shimmer) -->
+      <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
         <div
           v-for="n in 8"
           :key="n"
-          class="rounded-2xl bg-white dark:bg-stone-900 border border-cream-200 dark:border-stone-800 p-3 animate-pulse"
+          class="rounded-2xl bg-white dark:bg-stone-900 border border-cream-200 dark:border-stone-800 p-3.5 space-y-3"
         >
-          <div class="aspect-square rounded-xl bg-cream-200 dark:bg-stone-800"></div>
-          <div class="h-4 bg-cream-200 dark:bg-stone-800 rounded mt-3 w-3/4"></div>
-          <div class="h-3 bg-cream-200 dark:bg-stone-800 rounded mt-2 w-1/2"></div>
+          <div class="aspect-square rounded-xl shimmer"></div>
+          <div class="h-4 rounded-lg shimmer w-4/5"></div>
+          <div class="h-3 rounded-lg shimmer w-1/2"></div>
+          <div class="flex justify-between items-center pt-2">
+            <div class="h-5 rounded-lg shimmer w-20"></div>
+            <div class="w-9 h-9 rounded-xl shimmer"></div>
+          </div>
         </div>
       </div>
 

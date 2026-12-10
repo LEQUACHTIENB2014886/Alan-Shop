@@ -257,7 +257,7 @@ onMounted(load)
                 </label>
                 <input
                   v-model="form.image_url"
-                  placeholder="/api/images/1 or https://..."
+                  placeholder="https://..."
                   class="w-full px-3 py-1.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-xs"
                 />
               </div>

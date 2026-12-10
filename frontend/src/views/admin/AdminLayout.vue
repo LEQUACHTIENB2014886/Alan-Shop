@@ -160,7 +160,11 @@ function logout() {
       </header>
 
       <div class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-        <RouterView />
+        <RouterView v-slot="{ Component }">
+          <Transition name="page-fade" mode="out-in">
+            <component :is="Component" />
+          </Transition>
+        </RouterView>
       </div>
     </div>
   </div>

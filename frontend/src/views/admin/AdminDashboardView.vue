@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { DollarSign, ShoppingBag, Clock, Package, Users, Database } from 'lucide-vue-next'
+import { DollarSign, ShoppingBag, Clock, Package, Users } from 'lucide-vue-next'
 import { api } from '@/services/api'
 import { useUiStore } from '@/stores/ui'
 
@@ -26,22 +26,10 @@ onMounted(async () => {
         <h2 class="text-2xl font-extrabold">{{ ui.t('dashboardTitle') }}</h2>
         <p class="text-sm text-stone-500">{{ ui.t('dashboardSub') }}</p>
       </div>
-      <div
-        v-if="stats"
-        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border"
-        :class="
-          stats.database_backend === 'neon-postgresql'
-            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800'
-            : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800'
-        "
-      >
-        <Database class="w-3.5 h-3.5" />
-        DB: {{ stats.database_backend }}
-      </div>
     </div>
 
     <div v-if="loading" class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-      <div v-for="n in 5" :key="n" class="h-28 rounded-2xl bg-white dark:bg-stone-900 animate-pulse"></div>
+      <div v-for="n in 5" :key="n" class="h-28 rounded-2xl shimmer"></div>
     </div>
 
     <template v-else-if="stats">
