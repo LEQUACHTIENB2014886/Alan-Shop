@@ -6,14 +6,21 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"alan-shop/backend/internal/database"
 	"alan-shop/backend/internal/models"
 	"github.com/gin-gonic/gin"
 )
 
-const maxImageSize = 4 << 20 // 4 MB
+// Keep stored images lightweight for Neon PostgreSQL (client compresses to ~50-150KB WebP/JPEG at 800x800px).
+const maxImageSize = 800 << 10 // 800 KB
+
+var allowedImageMimes = map[string]bool{
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
+	"image/gif":  true,
+}
 
 type ImageHandler struct {
 	store database.Store
@@ -40,18 +47,19 @@ func (h *ImageHandler) Serve(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.Header("X-Content-Type-Options", "nosniff")
 	c.Data(http.StatusOK, img.MimeType, img.Data)
 }
 
-// Upload stores an uploaded image (multipart/form-data field "file") directly in Neon PostgreSQL.
+// Upload validates and stores an optimized image (max 800KB, JPG/PNG/WEBP/GIF only) in Neon PostgreSQL.
 func (h *ImageHandler) Upload(c *gin.Context) {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Vui lòng chọn file ảnh (field: file)"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Vui lòng chọn file ảnh"})
 		return
 	}
 	if fileHeader.Size > maxImageSize {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Ảnh quá lớn (tối đa 4MB)"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Ảnh sau khi nén vẫn vượt quá 800KB. Vui lòng chọn ảnh nhẹ hơn."})
 		return
 	}
 
@@ -68,13 +76,13 @@ func (h *ImageHandler) Upload(c *gin.Context) {
 		return
 	}
 	if len(data) > maxImageSize {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Ảnh quá lớn (tối đa 4MB)"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Ảnh vượt quá giới hạn 800KB"})
 		return
 	}
 
 	mimeType := http.DetectContentType(data)
-	if !strings.HasPrefix(mimeType, "image/") {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Chỉ chấp nhận định dạng ảnh (JPG, PNG, WEBP, GIF)"})
+	if !allowedImageMimes[mimeType] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Chỉ chấp nhận định dạng ảnh JPG, PNG, WEBP hoặc GIF"})
 		return
 	}
 
@@ -91,7 +99,7 @@ func (h *ImageHandler) Upload(c *gin.Context) {
 		UploadedBy: uploaderID,
 	}
 	if err := h.store.CreateImage(c.Request.Context(), img); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Lỗi lưu ảnh vào Neon Database"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Lỗi lưu ảnh vào hệ thống"})
 		return
 	}
 

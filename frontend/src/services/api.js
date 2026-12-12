@@ -37,6 +37,8 @@ export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   requestOTP: (email) => request('/api/auth/otp/request', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyOTP: (payload) => request('/api/auth/otp/verify', { method: 'POST', body: JSON.stringify(payload) }),
+  forgotPassword: (email) => request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (payload) => request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   refresh: (refreshToken = '') =>
     request('/api/auth/refresh', {
       method: 'POST',

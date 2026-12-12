@@ -18,7 +18,9 @@ const profileForm = ref({
   address: auth.user?.address || '',
 })
 
-const pwForm = ref({ current_password: '', new_password: '' })
+const pwForm = ref({ current_password: '', new_password: '', confirm_password: '' })
+const showPw = ref(false)
+const savingPw = ref(false)
 
 async function saveProfile() {
   try {
@@ -30,12 +32,19 @@ async function saveProfile() {
 }
 
 async function changePw() {
+  if (pwForm.value.new_password !== pwForm.value.confirm_password) {
+    ui.notify(ui.lang === 'vi' ? 'Mật khẩu mới nhập lại không khớp' : ui.lang === 'en' ? 'Passwords do not match' : '兩次輸入的新密碼不一致', 'error')
+    return
+  }
+  savingPw.value = true
   try {
-    await api.changePassword(pwForm.value)
-    pwForm.value = { current_password: '', new_password: '' }
+    await auth.changePassword(pwForm.value.current_password, pwForm.value.new_password)
+    pwForm.value = { current_password: '', new_password: '', confirm_password: '' }
     ui.notify(ui.t('passwordUpdated'))
   } catch (err) {
     ui.notify(err.message, 'error')
+  } finally {
+    savingPw.value = false
   }
 }
 
@@ -163,15 +172,27 @@ onMounted(async () => {
     >
       <div>
         <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('currentPassword') }}</label>
-        <input v-model="pwForm.current_password" type="password" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
+        <input v-model="pwForm.current_password" :type="showPw ? 'text' : 'password'" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
       </div>
       <div>
         <label class="block text-xs font-semibold text-stone-500 mb-1">{{ ui.t('newPassword') }}</label>
-        <input v-model="pwForm.new_password" type="password" minlength="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
+        <input v-model="pwForm.new_password" :type="showPw ? 'text' : 'password'" minlength="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
       </div>
-      <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">
-        {{ ui.t('updatePassword') }}
-      </button>
+      <div>
+        <label class="block text-xs font-semibold text-stone-500 mb-1">
+          {{ ui.lang === 'vi' ? 'Nhập lại mật khẩu mới' : ui.lang === 'en' ? 'Confirm New Password' : '確認新密碼' }}
+        </label>
+        <input v-model="pwForm.confirm_password" :type="showPw ? 'text' : 'password'" minlength="6" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm" />
+      </div>
+      <label class="inline-flex items-center gap-2 text-xs text-stone-500 cursor-pointer">
+        <input type="checkbox" v-model="showPw" class="accent-brand-600" />
+        <span>{{ ui.lang === 'vi' ? 'Hiển thị mật khẩu' : ui.lang === 'en' ? 'Show passwords' : '顯示密碼' }}</span>
+      </label>
+      <div>
+        <button type="submit" :disabled="savingPw" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold transition">
+          {{ savingPw ? '...' : ui.t('updatePassword') }}
+        </button>
+      </div>
     </form>
   </div>
 </template>

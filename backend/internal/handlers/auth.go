@@ -640,5 +640,165 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully"})
+	// Revoke all old sessions and issue a fresh session for the current device
+	_ = h.store.RevokeAllUserSessions(c.Request.Context(), userID)
+	token, refreshToken, _ := h.issueSession(c, user)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Password updated successfully",
+		"token":         token,
+		"refresh_token": refreshToken,
+	})
+}
+
+type forgotPasswordReq struct {
+	Email string `json:"email" binding:"required,email"`
+}
+
+// ForgotPassword generates a 6-digit password reset code + 1-click reset link and emails it.
+func (h *AuthHandler) ForgotPassword(c *gin.Context) {
+	var req forgotPasswordReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Vui lòng nhập địa chỉ Email hợp lệ"})
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	user, err := h.store.GetUserByEmail(c.Request.Context(), email)
+	if err != nil {
+		// Prevent email enumeration: return generic success message
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Nếu email tồn tại trong hệ thống, mã khôi phục mật khẩu đã được gửi.",
+		})
+		return
+	}
+	if !user.IsActive {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Tài khoản đã bị khóa"})
+		return
+	}
+
+	code, err := generate6DigitCode()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate reset code"})
+		return
+	}
+
+	otp := &models.EmailOTP{
+		Email:     email,
+		CodeHash:  hashOTP(email, code),
+		ExpiresAt: time.Now().Add(10 * time.Minute),
+	}
+	if err := h.store.CreateEmailOTP(c.Request.Context(), otp); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save reset code"})
+		return
+	}
+
+	origin := c.GetHeader("Origin")
+	if origin == "" {
+		scheme := "https"
+		if c.Request.TLS == nil && c.GetHeader("X-Forwarded-Proto") != "https" {
+			scheme = "http"
+		}
+		origin = fmt.Sprintf("%s://%s", scheme, c.Request.Host)
+	}
+	resetLink := fmt.Sprintf("%s/reset-password?email=%s&code=%s", strings.TrimRight(origin, "/"), url.QueryEscape(email), code)
+
+	if err := h.mailer.SendPasswordReset(email, code, resetLink); err != nil {
+		if errors.Is(err, mailer.ErrNotConfigured) {
+			if h.cfg.Env != "production" {
+				c.JSON(http.StatusOK, gin.H{
+					"message":  "Mã khôi phục đã được tạo (dev)",
+					"dev_code": code,
+				})
+				return
+			}
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"error": "Hệ thống gửi email chưa được cấu hình. Vui lòng liên hệ quản trị viên hoặc đăng nhập bằng Google.",
+			})
+			return
+		}
+		c.JSON(http.StatusBadGateway, gin.H{"error": "Không thể gửi email khôi phục. Vui lòng thử lại sau."})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Mã khôi phục 6 số và liên kết đặt lại mật khẩu đã được gửi tới email của bạn.",
+	})
+}
+
+type resetPasswordReq struct {
+	Email       string `json:"email" binding:"required,email"`
+	Code        string `json:"code" binding:"required,len=6"`
+	NewPassword string `json:"new_password" binding:"required,min=6"`
+}
+
+// ResetPassword verifies the 6-digit email code, sets the new password, revokes all old sessions, and logs the user in.
+func (h *AuthHandler) ResetPassword(c *gin.Context) {
+	var req resetPasswordReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Vui lòng nhập Email, mã 6 số và mật khẩu mới (tối thiểu 6 ký tự)"})
+		return
+	}
+
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	code := strings.TrimSpace(req.Code)
+
+	otp, err := h.store.GetLatestEmailOTP(c.Request.Context(), email)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Mã khôi phục không tồn tại hoặc đã được sử dụng"})
+		return
+	}
+	if time.Now().After(otp.ExpiresAt) {
+		_ = h.store.MarkOTPUsed(c.Request.Context(), otp.ID)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Mã khôi phục đã hết hạn. Vui lòng yêu cầu mã mới."})
+		return
+	}
+	if otp.Attempts >= 5 {
+		_ = h.store.MarkOTPUsed(c.Request.Context(), otp.ID)
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "Bạn đã nhập sai quá 5 lần. Vui lòng yêu cầu mã mới."})
+		return
+	}
+
+	expectedHash := hashOTP(email, code)
+	if subtle.ConstantTimeCompare([]byte(otp.CodeHash), []byte(expectedHash)) != 1 {
+		_ = h.store.IncrementOTPAttempts(c.Request.Context(), otp.ID)
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Mã khôi phục không chính xác"})
+		return
+	}
+
+	user, err := h.store.GetUserByEmail(c.Request.Context(), email)
+	if err != nil || !user.IsActive {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Tài khoản không tồn tại hoặc đã bị khóa"})
+		return
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
+		return
+	}
+
+	if err := h.store.UpdateUserPassword(c.Request.Context(), user.ID, string(hash)); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update password"})
+		return
+	}
+	_ = h.store.MarkOTPUsed(c.Request.Context(), otp.ID)
+	_ = h.store.MarkUserEmailVerified(c.Request.Context(), user.ID)
+	user.EmailVerified = true
+
+	// Revoke all old sessions across all devices for security
+	_ = h.store.RevokeAllUserSessions(c.Request.Context(), user.ID)
+
+	token, refreshToken, err := h.issueSession(c, user)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create session"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":       "Đặt lại mật khẩu thành công",
+		"token":         token,
+		"refresh_token": refreshToken,
+		"user":          h.decorateUser(user),
+	})
 }

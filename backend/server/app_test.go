@@ -180,6 +180,30 @@ func TestEmailOTPLoginAndRBAC(t *testing.T) {
 		t.Fatalf("expected 401 on refresh after logout, got %d", refAfterLogout.Code)
 	}
 
+	// 6b. Forgot Password -> Reset Password flow
+	fpRec := doReq(t, h, http.MethodPost, "/api/auth/forgot-password", "", map[string]string{"email": "persistent@gmail.com"})
+	if fpRec.Code != http.StatusOK {
+		t.Fatalf("forgot-password failed: %d %s", fpRec.Code, fpRec.Body.String())
+	}
+	var fpOut struct {
+		DevCode string `json:"dev_code"`
+	}
+	_ = json.Unmarshal(fpRec.Body.Bytes(), &fpOut)
+	rpRec := doReq(t, h, http.MethodPost, "/api/auth/reset-password", "", map[string]string{
+		"email":        "persistent@gmail.com",
+		"code":         fpOut.DevCode,
+		"new_password": "NewPassword@456",
+	})
+	if rpRec.Code != http.StatusOK {
+		t.Fatalf("reset-password failed: %d %s", rpRec.Code, rpRec.Body.String())
+	}
+	if oldPwLogin := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{"email": "persistent@gmail.com", "password": "Secret@123"}); oldPwLogin.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 with old password after reset, got %d", oldPwLogin.Code)
+	}
+	if newPwLogin := doReq(t, h, http.MethodPost, "/api/auth/login", "", map[string]string{"email": "persistent@gmail.com", "password": "NewPassword@456"}); newPwLogin.Code != http.StatusOK {
+		t.Fatalf("expected 200 with new password after reset, got %d", newPwLogin.Code)
+	}
+
 	// 7. Order creation
 	rec = doReq(t, h, http.MethodPost, "/api/orders", custTok, map[string]any{
 		"customer_name":    "Shopper",

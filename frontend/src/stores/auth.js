@@ -121,6 +121,25 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function resetPassword(email, code, newPassword) {
+    loading.value = true
+    try {
+      const data = await api.resetPassword({ email, code, new_password: newPassword })
+      setSession(data.token, data.user, data.refresh_token)
+      return data.user
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function changePassword(currentPassword, newPassword) {
+    const data = await api.changePassword({ current_password: currentPassword, new_password: newPassword })
+    if (data.token && user.value) {
+      setSession(data.token, user.value, data.refresh_token)
+    }
+    return data
+  }
+
   async function updateProfile(payload) {
     const data = await api.updateProfile(payload)
     user.value = data.user
@@ -144,6 +163,8 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     requestOTP,
     verifyOTP,
+    resetPassword,
+    changePassword,
     logout,
     updateProfile,
   }

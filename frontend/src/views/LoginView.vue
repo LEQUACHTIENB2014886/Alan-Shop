@@ -208,15 +208,12 @@ onUnmounted(() => clearInterval(timer))
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <label class="text-xs font-semibold text-stone-500">{{ ui.t('password') }}</label>
-            <button
-              v-if="otpEnabled"
-              type="button"
-              @click="loginMethod = 'otp'; error = ''"
-              class="text-xs font-semibold text-brand-600 hover:underline flex items-center gap-1"
+            <RouterLink
+              to="/forgot-password"
+              class="text-xs font-semibold text-brand-600 hover:underline"
             >
-              <KeyRound class="w-3 h-3" />
-              {{ ui.lang === 'vi' ? 'Đăng nhập bằng mã Email' : ui.lang === 'en' ? 'Sign in with Email Code' : '使用信箱驗證碼登入' }}
-            </button>
+              {{ ui.lang === 'vi' ? 'Quên mật khẩu?' : ui.lang === 'en' ? 'Forgot password?' : '忘記密碼？' }}
+            </RouterLink>
           </div>
           <div class="relative">
             <Lock class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />

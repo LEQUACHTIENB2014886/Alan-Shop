@@ -52,6 +52,8 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 			auth.POST("/google", authLimiter, authH.GoogleLogin)
 			auth.POST("/otp/request", authLimiter, authH.RequestOTP)
 			auth.POST("/otp/verify", authLimiter, authH.VerifyOTP)
+			auth.POST("/forgot-password", authLimiter, authH.ForgotPassword)
+			auth.POST("/reset-password", authLimiter, authH.ResetPassword)
 			auth.POST("/refresh", authH.Refresh)
 			auth.POST("/logout", authH.Logout)
 			auth.GET("/me", authRequired, authH.Me)

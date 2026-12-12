@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Plus, Pencil, Trash2, Search, X, Upload } from 'lucide-vue-next'
 import { api } from '@/services/api'
+import { compressProductImage } from '@/utils/imageCompress'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
@@ -84,9 +85,11 @@ async function handleImageUpload(e) {
   if (!file) return
   uploadingImg.value = true
   try {
-    const res = await api.adminUploadImage(file)
+    const optimized = await compressProductImage(file, { maxDimension: 800, quality: 0.82 })
+    const res = await api.adminUploadImage(optimized)
     form.value.image_url = res.url
-    ui.notify(ui.t('imageSavedNeon'))
+    const kb = Math.max(1, Math.round((res.size_bytes || optimized.size) / 1024))
+    ui.notify(`${ui.t('imageSavedNeon')} (${kb} KB)`)
   } catch (err) {
     ui.notify(err.message, 'error')
   } finally {
