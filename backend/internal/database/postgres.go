@@ -208,12 +208,13 @@ func (s *PostgresStore) migrateAndSeed(ctx context.Context) error {
 		}
 	}
 
-	// Ensure default Super Admin user exists
+	// Ensure default Super Admin users exist and retain admin privileges
 	for _, u := range DefaultSeedUsers() {
 		_, err := s.pool.Exec(ctx,
-			`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, is_active)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (email) DO NOTHING`,
-			u.Email, u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.IsActive,
+			`INSERT INTO users (email, password_hash, full_name, phone, address, avatar_url, role, email_verified, is_active)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+			 ON CONFLICT (email) DO UPDATE SET role = 'admin', is_active = TRUE`,
+			u.Email, u.PasswordHash, u.FullName, u.Phone, u.Address, u.AvatarURL, u.Role, u.EmailVerified, u.IsActive,
 		)
 		if err != nil {
 			return err

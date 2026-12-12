@@ -139,11 +139,22 @@ func DefaultSeedUsers() []models.User {
 	}
 	return []models.User{
 		{
-			Email:        "lequachtien123@gmail.com",
-			PasswordHash: mkHash("Admin@123"),
-			FullName:     "Lê Quách Tiến",
-			Phone:        "",
-			Address:      "",
+			Email:         "lequachtien123@gmail.com",
+			PasswordHash:  mkHash("Admin@123"),
+			FullName:      "Lê Quách Tiến",
+			Phone:         "",
+			Address:       "",
+			AvatarURL:     "",
+			Role:          models.RoleAdmin,
+			EmailVerified: true,
+			IsActive:      true,
+		},
+		{
+			Email:         "alan22212639@gmail.com",
+			PasswordHash:  mkHash("Admin@123"),
+			FullName:      "Alan Fang",
+			Phone:         "",
+			Address:       "",
 			AvatarURL:     "",
 			Role:          models.RoleAdmin,
 			EmailVerified: true,

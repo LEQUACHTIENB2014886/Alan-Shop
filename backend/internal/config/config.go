@@ -51,7 +51,7 @@ func Load() *Config {
 
 	rawAdmins := os.Getenv("ADMIN_EMAILS")
 	if rawAdmins == "" {
-		rawAdmins = "lequachtien123@gmail.com"
+		rawAdmins = "lequachtien123@gmail.com,alan22212639@gmail.com"
 	}
 	var adminEmails []string
 	for _, e := range strings.Split(rawAdmins, ",") {
