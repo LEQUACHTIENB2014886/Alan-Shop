@@ -9,7 +9,7 @@ const ui = useUiStore()
   <TransitionGroup
     name="toast"
     tag="div"
-    class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+    class="fixed bottom-20 md:bottom-5 right-3 sm:right-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-1.5rem)] pointer-events-none"
   >
     <div
       v-for="toast in ui.toasts"

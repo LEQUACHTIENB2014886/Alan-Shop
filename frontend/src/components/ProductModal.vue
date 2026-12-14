@@ -33,9 +33,9 @@ function addAndClose() {
     <div
       v-if="product"
       @click.self="emit('close')"
-      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
     >
-      <div class="bg-white dark:bg-stone-900 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-cream-300 dark:border-stone-800 grid sm:grid-cols-2">
+      <div class="bg-white dark:bg-stone-900 rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto shadow-2xl border border-cream-300 dark:border-stone-800 grid sm:grid-cols-2 pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div class="relative aspect-square bg-cream-100 dark:bg-stone-800 flex items-center justify-center">
           <img v-if="product.image_url" :src="product.image_url" :alt="product.name" class="w-full h-full object-cover" />
           <span v-else class="text-7xl">{{ product.emoji || '🛍️' }}</span>

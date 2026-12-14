@@ -128,15 +128,15 @@ function logout() {
 
     <!-- Main Content -->
     <div class="flex-1 flex flex-col min-w-0">
-      <header class="h-16 bg-white dark:bg-stone-900 border-b border-cream-300 dark:border-stone-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
-        <div class="flex items-center gap-3">
+      <header class="h-14 sm:h-16 bg-white dark:bg-stone-900 border-b border-cream-300 dark:border-stone-800 px-3.5 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
           <button
             @click="sidebarOpen = true"
-            class="lg:hidden p-2 rounded-lg border border-cream-300 dark:border-stone-700"
+            class="lg:hidden p-2 rounded-xl border border-cream-300 dark:border-stone-700 shrink-0"
           >
             <Menu class="w-5 h-5" />
           </button>
-          <h1 class="font-bold text-base sm:text-lg truncate">
+          <h1 class="font-bold text-sm sm:text-lg truncate">
             {{ ui.t('adminSystemTitle') }}
           </h1>
         </div>

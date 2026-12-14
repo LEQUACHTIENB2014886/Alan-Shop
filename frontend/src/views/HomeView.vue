@@ -118,55 +118,55 @@ onUnmounted(() => {
     <!-- Hero Section -->
     <section class="relative overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-amber-700 text-white">
       <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 24px 24px;"></div>
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 relative">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-14 lg:py-18 relative">
         <div class="max-w-2xl">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs sm:text-sm font-semibold mb-4 border border-white/20">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-xs text-[11px] sm:text-sm font-semibold mb-3 border border-white/20">
             <Sparkles class="w-3.5 h-3.5 text-gold-400" />
             {{ ui.t('heroBadge') }}
           </span>
-          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+          <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-snug sm:leading-tight">
             {{ ui.t('heroTitle') }}
           </h1>
-          <p class="mt-4 text-sm sm:text-base text-white/90 leading-relaxed max-w-xl">
+          <p class="mt-2.5 sm:mt-4 text-xs sm:text-base text-white/90 leading-relaxed max-w-xl line-clamp-3 sm:line-clamp-none">
             {{ ui.t('heroDesc') }}
           </p>
-          <div class="mt-7 flex flex-wrap gap-3">
+          <div class="mt-5 sm:mt-7 flex flex-wrap gap-2.5 sm:gap-3">
             <a
               href="#catalog"
-              class="px-6 py-3 rounded-xl bg-white text-brand-700 font-bold text-sm sm:text-base shadow-lg hover:bg-cream-100 transition"
+              class="px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-white text-brand-700 font-bold text-xs sm:text-base shadow-lg hover:bg-cream-100 active:scale-95 transition"
             >
               {{ ui.t('shopNow') }}
             </a>
             <RouterLink
               to="/track"
-              class="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm sm:text-base border border-white/25 transition"
+              class="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs sm:text-base border border-white/25 active:scale-95 transition"
             >
               {{ ui.t('trackOrder') }}
             </RouterLink>
           </div>
         </div>
 
-        <!-- Trust Highlights -->
-        <div class="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl">
-          <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
-            <Truck class="w-5 h-5 text-gold-400 shrink-0" />
+        <!-- Trust Highlights: horizontal scroll on mobile, 3-col grid on tablet/desktop -->
+        <div class="mt-6 sm:mt-10 flex sm:grid sm:grid-cols-3 gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar max-w-3xl pb-1">
+          <div class="shrink-0 w-[210px] sm:w-auto flex items-center gap-2.5 px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
+            <Truck class="w-4 h-4 sm:w-5 sm:h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
               <div class="font-bold">{{ ui.t('trustShippingTitle') }}</div>
-              <div class="text-white/75 text-xs">{{ ui.t('trustShippingSub') }}</div>
+              <div class="text-white/75 text-[11px] sm:text-xs">{{ ui.t('trustShippingSub') }}</div>
             </div>
           </div>
-          <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
-            <CreditCard class="w-5 h-5 text-gold-400 shrink-0" />
+          <div class="shrink-0 w-[210px] sm:w-auto flex items-center gap-2.5 px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
+            <CreditCard class="w-4 h-4 sm:w-5 sm:h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
               <div class="font-bold">{{ ui.t('trustPaymentTitle') }}</div>
-              <div class="text-white/75 text-xs">{{ ui.t('trustPaymentSub') }}</div>
+              <div class="text-white/75 text-[11px] sm:text-xs">{{ ui.t('trustPaymentSub') }}</div>
             </div>
           </div>
-          <div class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
-            <ShieldCheck class="w-5 h-5 text-gold-400 shrink-0" />
+          <div class="shrink-0 w-[210px] sm:w-auto flex items-center gap-2.5 px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15">
+            <ShieldCheck class="w-4 h-4 sm:w-5 sm:h-5 text-gold-400 shrink-0" />
             <div class="text-xs sm:text-sm">
               <div class="font-bold">{{ ui.t('trustAuthTitle') }}</div>
-              <div class="text-white/75 text-xs">{{ ui.t('trustAuthSub') }}</div>
+              <div class="text-white/75 text-[11px] sm:text-xs">{{ ui.t('trustAuthSub') }}</div>
             </div>
           </div>
         </div>
@@ -174,70 +174,75 @@ onUnmounted(() => {
     </section>
 
     <!-- Catalog Section -->
-    <section id="catalog" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-      <!-- Search + Sort Toolbar -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-        <div class="relative flex-1 max-w-xl">
-          <Search class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            :placeholder="ui.t('searchPlaceholder')"
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
-          />
+    <section id="catalog" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-10">
+      <!-- Sticky Search + Categories Bar on Mobile -->
+      <div class="sticky top-14 sm:static z-30 -mx-3 px-3 sm:mx-0 sm:px-0 pt-2 pb-2 sm:py-0 bg-cream-100/95 dark:bg-stone-950/95 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none mb-4 sm:mb-6 space-y-2.5 sm:space-y-4">
+        <!-- Search + Sort Toolbar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+          <div class="relative flex-1 max-w-xl">
+            <Search class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              v-model="searchQuery"
+              type="text"
+              :placeholder="ui.t('searchPlaceholder')"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+            />
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <span v-if="!loading" class="text-xs text-stone-500 font-medium">
+              {{ products.length }} / {{ totalProducts }} {{ ui.t('itemsUnit') }}
+            </span>
+            <div class="flex items-center gap-1.5">
+              <SlidersHorizontal class="w-3.5 h-3.5 text-stone-500 shrink-0" />
+              <select
+                v-model="sortBy"
+                class="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="default">{{ ui.t('sortDefault') }}</option>
+                <option value="popular">{{ ui.t('sortPopular') }}</option>
+                <option value="price_asc">{{ ui.t('sortPriceAsc') }}</option>
+                <option value="price_desc">{{ ui.t('sortPriceDesc') }}</option>
+              </select>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <span v-if="!loading" class="text-xs text-stone-500 font-medium hidden sm:inline">
-            {{ products.length }} / {{ totalProducts }} {{ ui.t('itemsUnit') }}
-          </span>
-          <SlidersHorizontal class="w-4 h-4 text-stone-500 shrink-0" />
-          <select
-            v-model="sortBy"
-            class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-cream-300 dark:border-stone-800 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+        <!-- Dynamic Category Pills (from Neon DB) -->
+        <div class="flex gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button
+            @click="selectCategory('all')"
+            class="shrink-0 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all active:scale-95"
+            :class="
+              selectedCategory === 'all'
+                ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
+            "
           >
-            <option value="default">{{ ui.t('sortDefault') }}</option>
-            <option value="popular">{{ ui.t('sortPopular') }}</option>
-            <option value="price_asc">{{ ui.t('sortPriceAsc') }}</option>
-            <option value="price_desc">{{ ui.t('sortPriceDesc') }}</option>
-          </select>
+            {{ ui.t('allCategories') }}
+          </button>
+
+          <button
+            v-for="cat in categories"
+            :key="cat.id"
+            @click="selectCategory(cat.slug)"
+            class="shrink-0 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold border transition-all active:scale-95 flex items-center gap-1.5"
+            :class="
+              selectedCategory === cat.slug
+                ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+                : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
+            "
+          >
+            <span>{{ cat.emoji }}</span>
+            <span>{{ getCatLabel(cat) }}</span>
+            <span
+              class="text-[10px] sm:text-[11px] px-1.5 py-0.2 rounded-full"
+              :class="selectedCategory === cat.slug ? 'bg-white/20 text-white' : 'bg-cream-100 dark:bg-stone-800 text-stone-500'"
+            >
+              {{ cat.product_count }}
+            </span>
+          </button>
         </div>
-      </div>
-
-      <!-- Dynamic Category Pills (from Neon DB) -->
-      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-6">
-        <button
-          @click="selectCategory('all')"
-          class="shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition-all"
-          :class="
-            selectedCategory === 'all'
-              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
-              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
-          "
-        >
-          {{ ui.t('allCategories') }}
-        </button>
-
-        <button
-          v-for="cat in categories"
-          :key="cat.id"
-          @click="selectCategory(cat.slug)"
-          class="shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition-all flex items-center gap-1.5"
-          :class="
-            selectedCategory === cat.slug
-              ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
-              : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-cream-300 dark:border-stone-800 hover:border-brand-400'
-          "
-        >
-          <span>{{ cat.emoji }}</span>
-          <span>{{ getCatLabel(cat) }}</span>
-          <span
-            class="text-[11px] px-1.5 py-0.2 rounded-full"
-            :class="selectedCategory === cat.slug ? 'bg-white/20 text-white' : 'bg-cream-100 dark:bg-stone-800 text-stone-500'"
-          >
-            {{ cat.product_count }}
-          </span>
-        </button>
       </div>
 
       <!-- Initial Shimmer Skeleton -->
@@ -321,23 +326,6 @@ onUnmounted(() => {
         </div>
       </div>
     </section>
-
-    <!-- Mobile Sticky Cart Bar -->
-    <div
-      v-if="cart.totalCount > 0"
-      class="sm:hidden fixed bottom-3 left-3 right-3 z-30 bg-stone-900/95 dark:bg-white/95 text-white dark:text-stone-900 rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between backdrop-blur-md"
-    >
-      <div>
-        <div class="text-xs opacity-75">{{ cart.totalCount }} {{ ui.t('itemsUnit') }}</div>
-        <div class="font-extrabold text-base">NT${{ cart.subtotal.toLocaleString() }}</div>
-      </div>
-      <RouterLink
-        to="/checkout"
-        class="px-5 py-2.5 rounded-xl bg-brand-600 text-white font-bold text-sm"
-      >
-        {{ ui.t('checkout') }} →
-      </RouterLink>
-    </div>
 
     <ProductModal :product="selectedProduct" @close="selectedProduct = null" />
   </div>

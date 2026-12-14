@@ -69,23 +69,23 @@ function handleAdd() {
     </div>
 
     <!-- Body -->
-    <div class="p-3.5 sm:p-4 flex flex-col flex-1">
+    <div class="p-2.5 sm:p-4 flex flex-col flex-1">
       <h3
         @click="emit('select', product)"
-        class="font-bold text-sm sm:text-base text-stone-900 dark:text-stone-100 line-clamp-2 cursor-pointer group-hover:text-brand-600 transition-colors"
+        class="font-bold text-[13px] sm:text-base leading-snug text-stone-900 dark:text-stone-100 line-clamp-2 cursor-pointer group-hover:text-brand-600 transition-colors"
       >
         {{ product.name }}
       </h3>
-      <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 line-clamp-1 min-h-[16px]">
+      <p class="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 mt-1 line-clamp-1 min-h-[16px]">
         {{ product.spec || product.description }}
       </p>
 
-      <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+      <div class="mt-auto pt-2.5 sm:pt-3 flex items-center justify-between gap-1.5">
         <div>
-          <div v-if="product.price > 0" class="font-extrabold text-base sm:text-lg text-brand-600 dark:text-brand-400">
+          <div v-if="product.price > 0" class="font-extrabold text-sm sm:text-lg text-brand-600 dark:text-brand-400">
             NT${{ product.price.toLocaleString() }}
           </div>
-          <div v-else class="font-semibold text-xs text-amber-600 dark:text-amber-400">
+          <div v-else class="font-semibold text-[11px] sm:text-xs text-amber-600 dark:text-amber-400">
             {{ ui.t('inquirePrice') }}
           </div>
         </div>

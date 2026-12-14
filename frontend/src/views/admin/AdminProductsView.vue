@@ -156,7 +156,35 @@ onMounted(load)
       />
     </div>
 
-    <div class="bg-white dark:bg-stone-900 rounded-2xl border border-cream-300 dark:border-stone-800 overflow-hidden">
+    <!-- Mobile Product Cards (< sm) -->
+    <div class="sm:hidden space-y-3">
+      <div
+        v-for="p in filtered"
+        :key="p.id"
+        class="bg-white dark:bg-stone-900 rounded-2xl border border-cream-300 dark:border-stone-800 p-3.5 flex items-center gap-3"
+      >
+        <div class="w-14 h-14 rounded-xl overflow-hidden bg-cream-100 dark:bg-stone-800 flex items-center justify-center shrink-0">
+          <img v-if="p.image_url" :src="p.image_url" class="w-full h-full object-cover" />
+          <span v-else class="text-2xl">{{ p.emoji }}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-bold text-sm truncate">{{ p.name }}</div>
+          <div class="text-xs text-stone-500 truncate">{{ p.category }} • Stock: {{ p.stock }}</div>
+          <div class="font-extrabold text-sm text-brand-600 mt-0.5">NT${{ p.price.toLocaleString() }}</div>
+        </div>
+        <div class="flex flex-col gap-1 shrink-0">
+          <button @click="openEdit(p)" class="p-2 rounded-xl bg-sky-50 dark:bg-sky-900/30 text-sky-600">
+            <Pencil class="w-4 h-4" />
+          </button>
+          <button v-if="auth.isAdmin" @click="remove(p.id)" class="p-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600">
+            <Trash2 class="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop Product Table (>= sm) -->
+    <div class="hidden sm:block bg-white dark:bg-stone-900 rounded-2xl border border-cream-300 dark:border-stone-800 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead class="bg-cream-50 dark:bg-stone-950 text-xs text-stone-500 uppercase">

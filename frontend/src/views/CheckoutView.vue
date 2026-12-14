@@ -99,7 +99,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+  <div class="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-10">
     <!-- Completed Order Confirmation -->
     <div
       v-if="completedOrder"
@@ -196,7 +196,7 @@ onMounted(async () => {
                   v-model="form.customer_name"
                   type="text"
                   required
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
               <div>
@@ -205,7 +205,7 @@ onMounted(async () => {
                   v-model="form.customer_phone"
                   type="tel"
                   required
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
               <div class="sm:col-span-2">
@@ -214,7 +214,7 @@ onMounted(async () => {
                   v-model="form.customer_contact"
                   type="text"
                   placeholder="LINE ID / Zalo"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
               <div class="sm:col-span-2">
@@ -223,7 +223,7 @@ onMounted(async () => {
                   v-model="form.shipping_address"
                   type="text"
                   required
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 />
               </div>
               <div class="sm:col-span-2">
@@ -231,7 +231,7 @@ onMounted(async () => {
                 <textarea
                   v-model="form.memo"
                   rows="2"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 dark:bg-stone-950 border border-cream-300 dark:border-stone-700 text-base sm:text-sm focus:ring-2 focus:ring-brand-500 outline-none"
                 ></textarea>
               </div>
             </div>

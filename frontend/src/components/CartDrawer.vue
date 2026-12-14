@@ -121,7 +121,7 @@ function goCheckout() {
       </div>
 
       <!-- Footer -->
-      <div v-if="cart.items.length > 0" class="p-5 border-t border-cream-200 dark:border-stone-800 space-y-3 bg-white dark:bg-stone-900">
+      <div v-if="cart.items.length > 0" class="p-4 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-cream-200 dark:border-stone-800 space-y-3 bg-white dark:bg-stone-900">
         <div class="flex items-center justify-between text-base">
           <span class="text-stone-600 dark:text-stone-400 font-medium">{{ ui.t('subtotal') }}</span>
           <span class="text-xl font-bold text-brand-600 dark:text-brand-400">NT${{ cart.subtotal.toLocaleString() }}</span>

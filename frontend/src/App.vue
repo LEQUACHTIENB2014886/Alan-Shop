@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import Navbar from '@/components/Navbar.vue'
+import MobileBottomNav from '@/components/MobileBottomNav.vue'
 import CartDrawer from '@/components/CartDrawer.vue'
 import ToastContainer from '@/components/ToastContainer.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -52,7 +53,7 @@ onMounted(() => {
 
     <footer
       v-if="!isAdminRoute"
-      class="border-t border-cream-300/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 py-8 mt-16"
+      class="border-t border-cream-300/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 py-8 mt-14 pb-24 md:pb-8"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-stone-500 dark:text-stone-400">
         <div class="flex items-center gap-2.5 font-semibold text-stone-800 dark:text-stone-200">
@@ -68,6 +69,7 @@ onMounted(() => {
       </div>
     </footer>
 
+    <MobileBottomNav v-if="!isAdminRoute" />
     <CartDrawer />
     <ToastContainer />
   </div>
