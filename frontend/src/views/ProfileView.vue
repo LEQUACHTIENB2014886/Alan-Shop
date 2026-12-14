@@ -125,7 +125,6 @@ onMounted(async () => {
           </div>
           <div class="flex gap-2 text-xs font-bold uppercase">
             <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">{{ o.status }}</span>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">{{ o.payment_status }}</span>
           </div>
         </div>
         <div class="py-3 space-y-1.5 text-sm">

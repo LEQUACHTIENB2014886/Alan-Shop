@@ -71,9 +71,6 @@ function stepIndex(status) {
             <span class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
               {{ order.status }}
             </span>
-            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-              {{ order.payment_status }}
-            </span>
           </div>
         </div>
 
