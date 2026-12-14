@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { CheckCircle2, Tag, CreditCard, Truck, Copy, ArrowLeft, Building2, Wallet, Banknote } from 'lucide-vue-next'
+import { CheckCircle2, Tag, Truck, Copy, ArrowLeft } from 'lucide-vue-next'
 import { api } from '@/services/api'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
@@ -16,7 +16,7 @@ const form = ref({
   customer_contact: '',
   shipping_address: auth.user?.address || '',
   delivery_method: 'home_delivery',
-  payment_method: 'bank_transfer',
+  payment_method: 'cod',
   memo: '',
 })
 
@@ -27,8 +27,6 @@ const voucherError = ref('')
 const submitting = ref(false)
 const completedOrder = ref(null)
 const availableVouchers = ref([])
-const vnpayEnabled = ref(false)
-const vndPerTwd = ref(800)
 
 const shippingFee = computed(() => {
   if (cart.subtotal >= 1500 || form.value.delivery_method === 'meetup') return 0
@@ -36,7 +34,6 @@ const shippingFee = computed(() => {
 })
 
 const grandTotal = computed(() => Math.max(0, cart.subtotal + shippingFee.value - discount.value))
-const grandTotalVND = computed(() => Math.max(10000, grandTotal.value * vndPerTwd.value))
 
 async function applyVoucher(codeOverride) {
   const code = (codeOverride ?? voucherInput.value).trim()
@@ -69,23 +66,8 @@ async function submitOrder() {
       voucher_code: appliedVoucher.value?.code || '',
       items: cart.items.map((i) => ({ product_id: i.id, quantity: i.quantity })),
     })
-    const createdOrder = res.order
+    completedOrder.value = res.order
     cart.clear()
-
-    // If user chose VNPay, redirect straight to VNPay gateway
-    if (form.value.payment_method === 'vnpay') {
-      try {
-        const payRes = await api.createVNPayURL(createdOrder.order_code, ui.lang === 'en' ? 'en' : 'vn')
-        if (payRes.payment_url) {
-          window.location.href = payRes.payment_url
-          return
-        }
-      } catch (payErr) {
-        ui.notify(payErr.message, 'error')
-      }
-    }
-
-    completedOrder.value = createdOrder
     ui.notify(ui.t('orderSuccess'))
   } catch (err) {
     ui.notify(err.message, 'error')
@@ -110,13 +92,8 @@ function copyOrderSummary() {
 
 onMounted(async () => {
   try {
-    const [vData, pCfg] = await Promise.all([
-      api.getVouchers().catch(() => ({})),
-      api.paymentConfig().catch(() => ({})),
-    ])
-    availableVouchers.value = vData.vouchers || []
-    vnpayEnabled.value = !!pCfg.vnpay_enabled
-    if (pCfg.vnd_per_twd) vndPerTwd.value = pCfg.vnd_per_twd
+    const data = await api.getVouchers()
+    availableVouchers.value = data.vouchers || []
   } catch {}
 })
 </script>
@@ -137,26 +114,6 @@ onMounted(async () => {
           {{ ui.t('yourOrderCode') }}:
           <span class="font-mono font-bold text-brand-600 dark:text-brand-400">{{ completedOrder.order_code }}</span>
         </p>
-      </div>
-
-      <!-- Bank Transfer Info Box -->
-      <div
-        v-if="completedOrder.payment_method === 'bank_transfer'"
-        class="mt-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm space-y-1.5"
-      >
-        <div class="font-bold text-amber-800 dark:text-amber-300">
-          🏦 {{ ui.t('bankTransferInfo') }}
-        </div>
-        <div>Bank: <strong>CTBC Bank (822) / Vietcombank</strong></div>
-        <div>Account: <strong class="font-mono">0822-1234-5678-9012</strong> (Alan Fang)</div>
-        <div>
-          {{ ui.t('transferRef') }}:
-          <strong class="font-mono text-brand-700 dark:text-brand-300">{{ completedOrder.order_code }}</strong>
-        </div>
-        <div>
-          {{ ui.t('transferAmount') }}:
-          <strong class="text-brand-700 dark:text-brand-300">NT${{ completedOrder.total.toLocaleString() }}</strong>
-        </div>
       </div>
 
       <div class="mt-6 border-t border-cream-200 dark:border-stone-800 pt-5 space-y-2 text-sm">
@@ -212,13 +169,15 @@ onMounted(async () => {
       </RouterLink>
     </div>
 
-    <!-- Checkout Form -->
+    <!-- Order Placement Form -->
     <div v-else>
       <div class="flex items-center gap-3 mb-6">
         <RouterLink to="/" class="p-2 rounded-xl border border-cream-300 dark:border-stone-800 hover:bg-white dark:hover:bg-stone-900">
           <ArrowLeft class="w-4 h-4" />
         </RouterLink>
-        <h1 class="text-2xl sm:text-3xl font-extrabold">{{ ui.t('checkoutTitle') }}</h1>
+        <h1 class="text-2xl sm:text-3xl font-extrabold">
+          {{ ui.lang === 'vi' ? 'Xác nhận đặt hàng' : ui.lang === 'en' ? 'Order Confirmation' : '確認訂單' }}
+        </h1>
       </div>
 
       <div class="grid lg:grid-cols-12 gap-6 items-start">
@@ -278,81 +237,27 @@ onMounted(async () => {
             </div>
           </div>
 
-          <!-- Delivery & Payment -->
-          <div class="bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-5 sm:p-6 space-y-6">
-            <div>
-              <h2 class="font-bold text-lg mb-3">{{ ui.t('deliveryMethod') }}</h2>
-              <div class="grid sm:grid-cols-3 gap-2.5">
-                <label
-                  v-for="opt in [
-                    { id: 'home_delivery', label: ui.t('homeDelivery') },
-                    { id: 'store_pickup', label: ui.t('storePickup') },
-                    { id: 'meetup', label: ui.t('meetup') },
-                  ]"
-                  :key="opt.id"
-                  class="p-3.5 rounded-2xl border cursor-pointer transition text-sm font-medium flex items-start gap-2.5"
-                  :class="
-                    form.delivery_method === opt.id
-                      ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300'
-                      : 'border-cream-300 dark:border-stone-700 hover:border-brand-300'
-                  "
-                >
-                  <input type="radio" v-model="form.delivery_method" :value="opt.id" class="mt-0.5 accent-brand-600" />
-                  <span>{{ opt.label }}</span>
-                </label>
-              </div>
-            </div>
-
-            <div>
-              <h2 class="font-bold text-lg mb-3 flex items-center gap-2">
-                <CreditCard class="w-5 h-5 text-brand-600" />
-                {{ ui.t('paymentMethod') }}
-              </h2>
-              <div class="space-y-2.5">
-                <label
-                  class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
-                  :class="form.payment_method === 'vnpay' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
-                >
-                  <div class="flex items-center gap-3">
-                    <input type="radio" v-model="form.payment_method" value="vnpay" class="accent-brand-600" />
-                    <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-extrabold tracking-tight shrink-0">
-                      VNPAY
-                    </span>
-                    <div>
-                      <div class="text-sm font-semibold">
-                        {{ ui.lang === 'vi' ? 'Thanh toán trực tuyến VNPay (ATM / QR / Visa)' : ui.lang === 'en' ? 'VNPay Online Payment (QR / ATM / Card)' : 'VNPay 線上支付（QR / 銀行卡）' }}
-                      </div>
-                      <div class="text-[11px] text-stone-500">
-                        ≈ {{ grandTotalVND.toLocaleString() }} VND (1 NT$ ≈ {{ vndPerTwd }} VND)
-                      </div>
-                    </div>
-                  </div>
-                </label>
-                <label
-                  class="flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
-                  :class="form.payment_method === 'bank_transfer' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
-                >
-                  <input type="radio" v-model="form.payment_method" value="bank_transfer" class="accent-brand-600" />
-                  <Building2 class="w-5 h-5 text-brand-600 shrink-0" />
-                  <span class="text-sm font-semibold">{{ ui.t('bankTransfer') }}</span>
-                </label>
-                <label
-                  class="flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
-                  :class="form.payment_method === 'cod' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
-                >
-                  <input type="radio" v-model="form.payment_method" value="cod" class="accent-brand-600" />
-                  <Banknote class="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span class="text-sm font-semibold">{{ ui.t('cod') }}</span>
-                </label>
-                <label
-                  class="flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
-                  :class="form.payment_method === 'ewallet' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
-                >
-                  <input type="radio" v-model="form.payment_method" value="ewallet" class="accent-brand-600" />
-                  <Wallet class="w-5 h-5 text-sky-600 shrink-0" />
-                  <span class="text-sm font-semibold">{{ ui.t('ewallet') }}</span>
-                </label>
-              </div>
+          <!-- Delivery Method -->
+          <div class="bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-5 sm:p-6">
+            <h2 class="font-bold text-lg mb-3">{{ ui.t('deliveryMethod') }}</h2>
+            <div class="grid sm:grid-cols-3 gap-2.5">
+              <label
+                v-for="opt in [
+                  { id: 'home_delivery', label: ui.t('homeDelivery') },
+                  { id: 'store_pickup', label: ui.t('storePickup') },
+                  { id: 'meetup', label: ui.t('meetup') },
+                ]"
+                :key="opt.id"
+                class="p-3.5 rounded-2xl border cursor-pointer transition text-sm font-medium flex items-start gap-2.5"
+                :class="
+                  form.delivery_method === opt.id
+                    ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300'
+                    : 'border-cream-300 dark:border-stone-700 hover:border-brand-300'
+                "
+              >
+                <input type="radio" v-model="form.delivery_method" :value="opt.id" class="mt-0.5 accent-brand-600" />
+                <span>{{ opt.label }}</span>
+              </label>
             </div>
           </div>
         </div>

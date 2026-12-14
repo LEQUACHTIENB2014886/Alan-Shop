@@ -2,7 +2,6 @@ package config
 
 import (
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -24,13 +23,6 @@ type Config struct {
 	SMTPUser     string
 	SMTPPass     string
 	SMTPFrom     string
-
-	// VNPay Payment Gateway (2.1.0)
-	VNPayTmnCode    string
-	VNPayHashSecret string
-	VNPayPaymentURL string
-	VNPayReturnURL  string
-	VNDPerTWD       int
 }
 
 func Load() *Config {
@@ -91,36 +83,20 @@ func Load() *Config {
 		smtpFrom = smtpUser
 	}
 
-	vnpayURL := strings.TrimSpace(os.Getenv("VNPAY_PAYMENT_URL"))
-	if vnpayURL == "" {
-		vnpayURL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
-	}
-	vndPerTWD := 800
-	if rawRate := strings.TrimSpace(os.Getenv("VND_PER_TWD")); rawRate != "" {
-		if n, err := strconv.Atoi(rawRate); err == nil && n > 0 {
-			vndPerTWD = n
-		}
-	}
-
 	return &Config{
-		Port:            port,
-		DatabaseURL:     dbURL,
-		JWTSecret:       jwtSecret,
-		AllowedOrigins:  origins,
-		Env:             env,
-		GoogleClientID:  strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
-		AdminEmails:     adminEmails,
-		ResendAPIKey:    strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
-		SMTPHost:        smtpHost,
-		SMTPPort:        smtpPort,
-		SMTPUser:        smtpUser,
-		SMTPPass:        strings.TrimSpace(os.Getenv("SMTP_PASS")),
-		SMTPFrom:        smtpFrom,
-		VNPayTmnCode:    strings.TrimSpace(os.Getenv("VNPAY_TMN_CODE")),
-		VNPayHashSecret: strings.TrimSpace(os.Getenv("VNPAY_HASH_SECRET")),
-		VNPayPaymentURL: vnpayURL,
-		VNPayReturnURL:  strings.TrimSpace(os.Getenv("VNPAY_RETURN_URL")),
-		VNDPerTWD:       vndPerTWD,
+		Port:           port,
+		DatabaseURL:    dbURL,
+		JWTSecret:      jwtSecret,
+		AllowedOrigins: origins,
+		Env:            env,
+		GoogleClientID: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		AdminEmails:    adminEmails,
+		ResendAPIKey:   strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
+		SMTPHost:       smtpHost,
+		SMTPPort:       smtpPort,
+		SMTPUser:       smtpUser,
+		SMTPPass:       strings.TrimSpace(os.Getenv("SMTP_PASS")),
+		SMTPFrom:       smtpFrom,
 	}
 }
 

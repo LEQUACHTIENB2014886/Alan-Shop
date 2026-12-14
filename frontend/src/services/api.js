@@ -76,12 +76,6 @@ export const api = {
   myOrders: () => request('/api/orders/mine'),
   trackOrder: (code) => request(`/api/orders/track/${encodeURIComponent(code)}`),
 
-  // Payments (VNPay)
-  paymentConfig: () => request('/api/payments/config'),
-  createVNPayURL: (orderCode, locale = 'vn') =>
-    request('/api/payments/vnpay/create', { method: 'POST', body: JSON.stringify({ order_code: orderCode, locale }) }),
-  verifyVNPayReturn: (searchQuery) => request(`/api/payments/vnpay/return${searchQuery}`),
-
   // Admin
   adminDashboard: () => request('/api/admin/dashboard'),
   adminUploadImage: async (file) => {
