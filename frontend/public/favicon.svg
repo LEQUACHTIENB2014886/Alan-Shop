@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e0553f"/>
+      <stop offset="55%" stop-color="#b8321f"/>
+      <stop offset="100%" stop-color="#7d1f13"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="20" y1="12" x2="46" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="50%" stop-color="#f0c862"/>
+      <stop offset="100%" stop-color="#d19c26"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded squircle badge -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="14.5" stroke="#f0c862" stroke-opacity="0.35" stroke-width="1.5"/>
+  <!-- Minimalist shopping bag handle arc -->
+  <path d="M23 21C23 15.5 27 12 32 12C37 12 41 15.5 41 21" stroke="url(#gold)" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Stylized geometric 'A' monogram forming a luxury shop emblem -->
+  <path d="M18 49L29.5 21.5C30.4 19.3 33.6 19.3 34.5 21.5L46 49" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Golden crossbar + subtle star accent -->
+  <path d="M24.2 38.5H39.8" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M32 27.2L33.4 30.3L36.8 30.7L34.2 32.9L34.9 36.2L32 34.5L29.1 36.2L29.8 32.9L27.2 30.7L30.6 30.3L32 27.2Z" fill="url(#gold)"/>
+</svg>

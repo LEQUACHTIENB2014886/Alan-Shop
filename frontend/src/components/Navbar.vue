@@ -16,6 +16,7 @@ import {
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const router = useRouter()
 const ui = useUiStore()
@@ -45,9 +46,7 @@ function handleLogout() {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
       <!-- Logo -->
       <RouterLink to="/" class="flex items-center gap-2.5 group shrink-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center text-lg shadow-sm group-hover:scale-105 transition">
-          🇻🇳
-        </div>
+        <BrandLogo size="w-10 h-10 group-hover:scale-105 transition-transform" />
         <div class="leading-tight">
           <div class="font-bold text-base sm:text-lg text-stone-900 dark:text-white tracking-tight">
             {{ ui.t('brandName') }}

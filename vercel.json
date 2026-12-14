@@ -9,7 +9,7 @@
       "destination": "/api/index.go"
     },
     {
-      "source": "/((?!api/|images/|assets/).*)",
+      "source": "/((?!api/|images/|assets/|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ]

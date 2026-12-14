@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -45,7 +46,7 @@ function logout() {
     >
       <div class="h-16 px-5 flex items-center justify-between border-b border-stone-800">
         <div class="flex items-center gap-2.5">
-          <span class="text-xl">🇻🇳</span>
+          <BrandLogo size="w-9 h-9" />
           <div>
             <div class="font-extrabold text-sm tracking-tight">Alan Shop Admin</div>
             <div class="text-[10px] uppercase tracking-widest text-gold-400 font-bold">

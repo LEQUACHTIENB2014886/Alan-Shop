@@ -6,6 +6,7 @@ import { useUiStore } from '@/stores/ui'
 import Navbar from '@/components/Navbar.vue'
 import CartDrawer from '@/components/CartDrawer.vue'
 import ToastContainer from '@/components/ToastContainer.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,8 +55,8 @@ onMounted(() => {
       class="border-t border-cream-300/80 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 py-8 mt-16"
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-stone-500 dark:text-stone-400">
-        <div class="flex items-center gap-2 font-semibold text-stone-800 dark:text-stone-200">
-          <span class="text-lg">🇻🇳</span>
+        <div class="flex items-center gap-2.5 font-semibold text-stone-800 dark:text-stone-200">
+          <BrandLogo size="w-7 h-7 rounded-lg" />
           <span>{{ ui.t('brandName') }}</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-5 text-xs sm:text-sm">

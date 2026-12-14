@@ -5,6 +5,7 @@ import { Mail, Lock, Eye, EyeOff, LogIn, UserPlus, KeyRound, ShieldCheck, ArrowL
 import { api } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
+import BrandLogo from '@/components/BrandLogo.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -177,9 +178,7 @@ onUnmounted(() => clearInterval(timer))
     <div class="bg-white dark:bg-stone-900 rounded-3xl border border-cream-300 dark:border-stone-800 p-6 sm:p-8 shadow-xl">
       <!-- Brand Header -->
       <div class="text-center mb-6">
-        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center mx-auto mb-3 text-xl shadow-md">
-          🇻🇳
-        </div>
+        <BrandLogo size="w-14 h-14 mx-auto mb-3 shadow-md" />
         <h1 class="text-2xl font-extrabold">{{ ui.t('login') }}</h1>
         <p class="text-sm text-stone-500 mt-1">{{ ui.t('loginSub') }}</p>
       </div>
