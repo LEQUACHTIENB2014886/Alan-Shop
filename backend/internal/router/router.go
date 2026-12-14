@@ -26,6 +26,7 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 	catH := handlers.NewCategoryHandler(store)
 	prodH := handlers.NewProductHandler(store)
 	orderH := handlers.NewOrderHandler(store)
+	vnpayH := handlers.NewVNPayHandler(store, cfg)
 	adminH := handlers.NewAdminHandler(store, cfg)
 	imgH := handlers.NewImageHandler(store)
 
@@ -71,10 +72,15 @@ func New(cfg *config.Config, store database.Store) *gin.Engine {
 		api.GET("/vouchers", orderH.ListVouchers)
 		api.GET("/vouchers/validate", orderH.ValidateVoucher)
 
-		// Orders (Guest or Authenticated)
+		// Orders & Payments (Guest or Authenticated)
 		api.POST("/orders", optionalAuth, orderH.Create)
 		api.GET("/orders/track/:code", orderH.GetByCode)
 		api.GET("/orders/mine", authRequired, orderH.MyOrders)
+
+		api.GET("/payments/config", vnpayH.Config)
+		api.POST("/payments/vnpay/create", vnpayH.CreatePaymentURL)
+		api.GET("/payments/vnpay/return", vnpayH.VerifyReturn)
+		api.GET("/payments/vnpay/ipn", vnpayH.IPN)
 
 		// Admin & Staff RBAC Routes
 		admin := api.Group("/admin")

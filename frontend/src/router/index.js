@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 
 import HomeView from '@/views/HomeView.vue'
 import CheckoutView from '@/views/CheckoutView.vue'
+import VNPayReturnView from '@/views/VNPayReturnView.vue'
 import LoginView from '@/views/LoginView.vue'
 import RegisterView from '@/views/RegisterView.vue'
 import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
@@ -24,6 +25,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/checkout', name: 'checkout', component: CheckoutView },
+    { path: '/payment/vnpay-return', name: 'vnpay-return', component: VNPayReturnView },
     { path: '/track', name: 'track', component: TrackOrderView },
     { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },

@@ -27,6 +27,8 @@ const voucherError = ref('')
 const submitting = ref(false)
 const completedOrder = ref(null)
 const availableVouchers = ref([])
+const vnpayEnabled = ref(false)
+const vndPerTwd = ref(800)
 
 const shippingFee = computed(() => {
   if (cart.subtotal >= 1500 || form.value.delivery_method === 'meetup') return 0
@@ -34,6 +36,7 @@ const shippingFee = computed(() => {
 })
 
 const grandTotal = computed(() => Math.max(0, cart.subtotal + shippingFee.value - discount.value))
+const grandTotalVND = computed(() => Math.max(10000, grandTotal.value * vndPerTwd.value))
 
 async function applyVoucher(codeOverride) {
   const code = (codeOverride ?? voucherInput.value).trim()
@@ -66,8 +69,23 @@ async function submitOrder() {
       voucher_code: appliedVoucher.value?.code || '',
       items: cart.items.map((i) => ({ product_id: i.id, quantity: i.quantity })),
     })
-    completedOrder.value = res.order
+    const createdOrder = res.order
     cart.clear()
+
+    // If user chose VNPay, redirect straight to VNPay gateway
+    if (form.value.payment_method === 'vnpay') {
+      try {
+        const payRes = await api.createVNPayURL(createdOrder.order_code, ui.lang === 'en' ? 'en' : 'vn')
+        if (payRes.payment_url) {
+          window.location.href = payRes.payment_url
+          return
+        }
+      } catch (payErr) {
+        ui.notify(payErr.message, 'error')
+      }
+    }
+
+    completedOrder.value = createdOrder
     ui.notify(ui.t('orderSuccess'))
   } catch (err) {
     ui.notify(err.message, 'error')
@@ -92,8 +110,13 @@ function copyOrderSummary() {
 
 onMounted(async () => {
   try {
-    const data = await api.getVouchers()
-    availableVouchers.value = data.vouchers || []
+    const [vData, pCfg] = await Promise.all([
+      api.getVouchers().catch(() => ({})),
+      api.paymentConfig().catch(() => ({})),
+    ])
+    availableVouchers.value = vData.vouchers || []
+    vnpayEnabled.value = !!pCfg.vnpay_enabled
+    if (pCfg.vnd_per_twd) vndPerTwd.value = pCfg.vnd_per_twd
   } catch {}
 })
 </script>
@@ -286,6 +309,25 @@ onMounted(async () => {
                 {{ ui.t('paymentMethod') }}
               </h2>
               <div class="space-y-2.5">
+                <label
+                  class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
+                  :class="form.payment_method === 'vnpay' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
+                >
+                  <div class="flex items-center gap-3">
+                    <input type="radio" v-model="form.payment_method" value="vnpay" class="accent-brand-600" />
+                    <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-extrabold tracking-tight shrink-0">
+                      VNPAY
+                    </span>
+                    <div>
+                      <div class="text-sm font-semibold">
+                        {{ ui.lang === 'vi' ? 'Thanh toán trực tuyến VNPay (ATM / QR / Visa)' : ui.lang === 'en' ? 'VNPay Online Payment (QR / ATM / Card)' : 'VNPay 線上支付（QR / 銀行卡）' }}
+                      </div>
+                      <div class="text-[11px] text-stone-500">
+                        ≈ {{ grandTotalVND.toLocaleString() }} VND (1 NT$ ≈ {{ vndPerTwd }} VND)
+                      </div>
+                    </div>
+                  </div>
+                </label>
                 <label
                   class="flex items-center gap-3 p-3.5 rounded-2xl border cursor-pointer transition"
                   :class="form.payment_method === 'bank_transfer' ? 'border-brand-600 bg-brand-50/70 dark:bg-brand-900/20' : 'border-cream-300 dark:border-stone-700'"
